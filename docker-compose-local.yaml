@@ -14,6 +14,8 @@ services:
       - TYPESENSE_API_KEY=${TYPESENSE_API_KEY}
       - BASE_URL=${BASE_URL}
       - DUFS_URL=${DUFS_URL}
+      - DUFS_USER=${DUFS_USER:-signbank}
+      - DUFS_PASSWORD=${DUFS_PASSWORD:-localdev}
       - TYPESENSE_HOST=${TYPESENSE_HOST}
       - TYPESENSE_PORT=${TYPESENSE_PORT}
       - JWT_SECRET=${JWT_SECRET}
@@ -98,7 +100,8 @@ services:
     image: sigoden/dufs
     volumes:
       - ./FileServer:/data
-    command: /data -A
+    # Anonymous users may only read files; uploads and deletes need the backend account.
+    command: "/data --allow-upload --allow-delete --render-index --auth ${DUFS_USER:-signbank}:${DUFS_PASSWORD:-localdev}@/:rw --auth @/"
     restart: always
     networks:
       - signbank

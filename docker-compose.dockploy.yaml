@@ -24,6 +24,8 @@ services:
       - TYPESENSE_HOST=typesense
       - TYPESENSE_PORT=8108
       - DUFS_URL=http://dufs:5000
+      - DUFS_USER=${DUFS_USER:-signbank}
+      - DUFS_PASSWORD=${DUFS_PASSWORD:?DUFS_PASSWORD is required}
       - BASE_URL=${BASE_URL}
       - JWT_SECRET=${JWT_SECRET}
       - JWT_EXPIRATION=${JWT_EXPIRATION:-24h}
@@ -94,7 +96,8 @@ services:
     container_name: signbank-dufs
     volumes:
       - fileserver_data:/data
-    command: /data -A
+    # Anonymous users may only read files; uploads and deletes need the backend account.
+    command: "/data --allow-upload --allow-delete --render-index --auth ${DUFS_USER:-signbank}:${DUFS_PASSWORD:?DUFS_PASSWORD is required}@/:rw --auth @/"
     networks:
       - signbank
     restart: unless-stopped
