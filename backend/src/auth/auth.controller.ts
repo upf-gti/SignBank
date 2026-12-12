@@ -33,12 +33,6 @@ export class AuthController {
   }
 
   @Public()
-  @Post('register')
-  register(@Body() registerDto: { username: string; email: string; password: string }) {
-    return this.authService.register(registerDto);
-  }
-
-  @Public()
   @Post('refresh')
   async refreshTokens(@Body() body: { refresh_token: string }) {
     return this.authService.refreshTokens(body.refresh_token);

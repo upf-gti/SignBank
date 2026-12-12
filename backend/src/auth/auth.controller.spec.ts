@@ -14,7 +14,6 @@ describe('AuthController', () => {
           useValue: {
             validateUser: jest.fn(),
             login: jest.fn(),
-            register: jest.fn(),
             refreshToken: jest.fn(),
             logout: jest.fn(),
             getProfile: jest.fn(),
