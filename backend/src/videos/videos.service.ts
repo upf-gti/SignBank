@@ -21,6 +21,12 @@ function asHeaderString(value: unknown, fallback?: string): string | undefined {
 export class VideosService {
   private readonly dufsUrl = process.env.DUFS_URL || 'http://localhost:5000';
 
+  private dufsAuth() {
+    const username = process.env.DUFS_USER;
+    const password = process.env.DUFS_PASSWORD;
+    return username && password ? { username, password } : undefined;
+  }
+
   constructor() {
     if (!process.env.GOOGLE_DRIVE_API_KEY?.trim()) {
       console.warn(
@@ -51,6 +57,7 @@ export class VideosService {
       const uploadUrl = `${this.dufsUrl}/${baseDir}/${uniqueFilename}`;
       
       await axios.put(uploadUrl, fileStream, {
+        auth: this.dufsAuth(),
         headers: {
           'Content-Type': file.mimetype,
           'Content-Length': stats.size,
@@ -96,7 +103,7 @@ export class VideosService {
       // The videoUrl is already in the format "baseDir/filename"
       const deleteUrl = `${this.dufsUrl}/${videoUrl}`;
       
-      await axios.delete(deleteUrl);
+      await axios.delete(deleteUrl, { auth: this.dufsAuth() });
     } catch {
       throw new HttpException(
         'Failed to delete video',
