@@ -1,4 +1,6 @@
-import { Controller, Get, Put, Delete, Param, Body, UseGuards } from '@nestjs/common';
+import { Controller, Get, Post, Put, Delete, Param, Body, UseGuards } from '@nestjs/common';
+import { GetUser } from '../auth/decorator/get-user.decorator';
+import { CreateUserDto } from './dto/create-user.dto';
 import { UsersService } from './users.service';
 import { JwtGuard } from '../auth/guard/jwt.guard';
 import { RolesGuard } from '../auth/guard/roles.guard';
@@ -16,6 +18,11 @@ export class UsersController {
   @Get()
   async getAllUsers() {
     return this.usersService.getAllUsers();
+  }
+
+  @Post()
+  async createUser(@GetUser('id') adminId: string, @Body() createUserDto: CreateUserDto) {
+    return this.usersService.createUser(createUserDto, adminId);
   }
 
   @Put(':id/role')

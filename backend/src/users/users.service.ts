@@ -1,11 +1,42 @@
-import { Injectable, NotFoundException, ForbiddenException } from '@nestjs/common';
+import { Injectable, NotFoundException, ForbiddenException, ConflictException, Logger } from '@nestjs/common';
 import { UserRepository } from '../repositories/user.repository';
-import { Role } from '@prisma/client';
+import { Prisma, Role } from '@prisma/client';
 import * as argon2 from 'argon2';
+import { CreateUserDto } from './dto/create-user.dto';
 
 @Injectable()
 export class UsersService {
+  private readonly logger = new Logger(UsersService.name);
+
   constructor(private readonly userRepository: UserRepository) {}
+
+  async createUser(dto: CreateUserDto, createdById: string) {
+    if (await this.userRepository.findByUsername(dto.username)) {
+      throw new ConflictException('Username already exists');
+    }
+    if (await this.userRepository.findByEmail(dto.email)) {
+      throw new ConflictException('Email already exists');
+    }
+
+    try {
+      const user = await this.userRepository.create({
+        username: dto.username,
+        email: dto.email,
+        name: dto.name,
+        lastName: dto.lastName,
+        password: await argon2.hash(dto.password),
+        role: dto.role ?? Role.USER,
+      });
+      this.logger.log(`user created user_id=${user.id} role=${user.role} created_by=${createdById}`);
+      const { password, accessToken, refreshToken, ...userWithoutSensitiveData } = user;
+      return userWithoutSensitiveData;
+    } catch (error) {
+      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
+        throw new ConflictException('Username or email already exists');
+      }
+      throw error;
+    }
+  }
 
   async getAllUsers() {
     const users = await this.userRepository.findAll();
