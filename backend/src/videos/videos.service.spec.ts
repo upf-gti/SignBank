@@ -1,4 +1,7 @@
-import { HttpException } from '@nestjs/common';
+import { BadRequestException, HttpException } from '@nestjs/common';
+import { existsSync, writeFileSync } from 'fs';
+import { tmpdir } from 'os';
+import { join } from 'path';
 import axios from 'axios';
 import { VideosService } from './videos.service';
 
@@ -68,5 +71,40 @@ describe('VideosService Drive streaming', () => {
       expect(error).toBeInstanceOf(HttpException);
       expect((error as HttpException).getStatus()).toBe(503);
     }
+  });
+
+  describe('uploadVideo', () => {
+    const tmpFile = (content: Buffer) => {
+      const path = join(tmpdir(), `sb-upload-${Date.now()}-${Math.random()}`);
+      writeFileSync(path, content);
+      return { path, mimetype: 'video/mp4' } as Express.Multer.File;
+    };
+
+    it('stores a real mp4 with an extension taken from its content', async () => {
+      mockedAxios.put.mockImplementation(async (_url, body: any) => {
+        await new Promise((resolve) => body.on('close', resolve).resume());
+        return {};
+      });
+      const file = tmpFile(Buffer.concat([Buffer.from([0, 0, 0, 0x18]), Buffer.from('ftypmp42')]));
+
+      const result = await service.uploadVideo(file, 'definition');
+
+      expect(result.url).toMatch(new RegExp('^definition-videos/[^/]+[.]mp4$'));
+      expect(existsSync(file.path)).toBe(false);
+    });
+
+    it('rejects an HTML file labelled as video and removes the temp file', async () => {
+      const file = tmpFile(Buffer.from('<html><script>alert(1)</script></html>'));
+
+      await expect(service.uploadVideo(file, 'gloss')).rejects.toBeInstanceOf(BadRequestException);
+      expect(mockedAxios.put).not.toHaveBeenCalled();
+      expect(existsSync(file.path)).toBe(false);
+    });
+  });
+
+  it('refuses to delete paths outside the video folders', async () => {
+    await expect(service.deleteVideo('gloss-videos')).rejects.toBeInstanceOf(BadRequestException);
+    await expect(service.deleteVideo('../x.mp4')).rejects.toBeInstanceOf(BadRequestException);
+    expect(mockedAxios.delete).not.toHaveBeenCalled();
   });
 });

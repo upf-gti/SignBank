@@ -1,38 +1,26 @@
-import { Controller, Post, Delete, UploadedFile, UseInterceptors, Body, Param, Get, Query, Req, Res, UseGuards } from '@nestjs/common';
+import { BadRequestException, Controller, Post, Delete, UploadedFile, UseInterceptors, Body, Param, Get, Query, Req, Res, UseGuards } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { VideosService } from './videos.service';
 import { diskStorage } from 'multer';
-import { extname, join } from 'path';
+import { join } from 'path';
 import { JwtGuard } from '../auth/guard/jwt.guard';
 import { RolesGuard } from '../auth/guard/roles.guard';
 import { Public } from '../auth/decorator/public.decorator';
+import { GetUser } from '../auth/decorator/get-user.decorator';
+import { GlossAccessService, GlossEditor } from '../gloss-access/gloss-access.service';
+import { isStoredVideoPath, isUploadType, UPLOAD_EXTENSION_BY_MIME } from './video-files';
 import { promises as fs } from 'fs';
 import type { Request, Response } from 'express';
+
+const UPLOAD_TMP_DIR = join(process.cwd(), 'uploads', 'tmp');
 
 @Controller('videos')
 @UseGuards(JwtGuard, RolesGuard)
 export class VideosController {
-  constructor(private readonly videosService: VideosService) {
-    // Ensure upload directories exist on startup
-    this.initializeUploadDirectories();
-  }
-
-  private async initializeUploadDirectories() {
-    const baseDir = join(process.cwd(), 'uploads');
-    const directories = ['gloss-videos', 'example-videos'];
-
-    try {
-      // Create base uploads directory
-      await fs.mkdir(baseDir, { recursive: true });
-
-      // Create subdirectories
-      for (const dir of directories) {
-        await fs.mkdir(join(baseDir, dir), { recursive: true });
-      }
-    } catch (error) {
-      console.error('Error creating upload directories:', error);
-    }
-  }
+  constructor(
+    private readonly videosService: VideosService,
+    private readonly glossAccess: GlossAccessService,
+  ) {}
 
   @Public()
   @Get('drive/:fileId')
@@ -50,33 +38,21 @@ export class VideosController {
     FileInterceptor('video', {
       storage: diskStorage({
         destination: async (req, file, cb) => {
-          const type = req.body.type || 'gloss';
-          const baseDir = type === 'example' ? 'example-videos' : 'gloss-videos';
-          const uploadPath = join(process.cwd(), 'uploads', baseDir);
-          
           try {
-            await fs.mkdir(uploadPath, { recursive: true });
-            cb(null, uploadPath);
+            await fs.mkdir(UPLOAD_TMP_DIR, { recursive: true });
+            cb(null, UPLOAD_TMP_DIR);
           } catch (error) {
-            cb(error, uploadPath);
+            cb(error as Error, UPLOAD_TMP_DIR);
           }
         },
         filename: (req, file, cb) => {
-          const uniqueSuffix = Date.now() + '-' + Math.round(Math.random() * 1e9);
-          cb(null, `${uniqueSuffix}${extname(file.originalname)}`);
+          cb(null, `${Date.now()}-${Math.round(Math.random() * 1e9)}`);
         },
       }),
       fileFilter: (req, file, cb) => {
-        if (!file.mimetype.includes('video')) {
-          return cb(new Error('Only video files are allowed!'), false);
+        if (!UPLOAD_EXTENSION_BY_MIME[file.mimetype]) {
+          return cb(new BadRequestException('Only MP4, WebM, and OGG video formats are supported.'), false);
         }
-        
-        // Only allow specific video formats
-        const allowedFormats = ['video/mp4', 'video/webm', 'video/ogg'];
-        if (!allowedFormats.includes(file.mimetype)) {
-          return cb(new Error('Only MP4, WebM, and OGG video formats are supported.'), false);
-        }
-        
         cb(null, true);
       },
       limits: {
@@ -85,14 +61,25 @@ export class VideosController {
     }),
   )
   async uploadVideo(
-    @UploadedFile() file: any,
-    @Body('type') type: 'gloss' | 'example' = 'gloss'
+    @UploadedFile() file: Express.Multer.File | undefined,
+    @Body('type') type: string = 'gloss',
   ) {
+    if (!file) {
+      throw new BadRequestException('A video file is required');
+    }
+    if (!isUploadType(type)) {
+      await fs.unlink(file.path).catch(() => undefined);
+      throw new BadRequestException('type must be gloss, example or definition');
+    }
     return this.videosService.uploadVideo(file, type);
   }
 
   @Delete(':videoUrl(*)')
-  async deleteVideo(@Param('videoUrl') videoUrl: string) {
+  async deleteVideo(@GetUser() user: GlossEditor, @Param('videoUrl') videoUrl: string) {
+    if (!isStoredVideoPath(videoUrl)) {
+      throw new BadRequestException('Invalid video path');
+    }
+    await this.glossAccess.assertCanDeleteStoredVideo(user, videoUrl);
     return this.videosService.deleteVideo(videoUrl);
   }
-} 
+}
