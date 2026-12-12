@@ -10,31 +10,26 @@ The stack is described in the root [README.md](../README.md); structure of the c
 
 ## Who uses it
 
-The product assumes **three kinds of people** (enforced in the backend; reflected in the UI):
+SignBank is a **closed tool: every page and API call requires login**. There is no public dictionary and no self-registration; administrators create accounts in User Management. The product assumes **two kinds of people** (enforced in the backend; reflected in the UI):
 
-1. **Visitors (not logged in)**  
-   Can use public-facing features that do not require an account.
+1. **Signed-in users (`USER` role)**  
+   Can look up the published dictionary and create and manage **their own gloss requests** and submit them for review.
 
-2. **Signed-in users (`USER` role)**  
-   Can create and manage **their own gloss requests** and submit them for review.
-
-3. **Administrators (`ADMIN` role)**  
+2. **Administrators (`ADMIN` role)**  
    Can do everything users can, plus **review pending requests**, **manage accounts**, and **edit or archive published gloss content** in the live lexicon.
 
 ---
 
 ## What each role is expected to do
 
-### Visitors
+### Everyone without an account
 
-- **Search** for glosses from the home/search page: text query plus category and phonology-style filters where available.
-- **Open a gloss** from results to see full detail: senses, definitions, example sentences, translations, sign videos, related entries, minimal pairs, etc.
-- **Ask an administrator for an account** if they want to contribute. There is no self-registration: admins create accounts in User Management.
-
-Visitors **do not** see menu entries for “create entry”, request confirmation, or user management.
+- Sees only the login dialog. To get access, **ask an administrator for an account**.
 
 ### Signed-in users (contributors)
 
+- **Search** for glosses from the home/search page: text query plus category and phonology-style filters where available.
+- **Open a gloss** from results to see full detail: senses, definitions, example sentences, translations, sign videos, related entries, minimal pairs, etc. Users see published glosses and the glosses of their own requests; archived glosses and other users' drafts are hidden.
 - **Create a gloss request** — Start a new proposed entry (gloss name and, in later steps, the same rich structure as a full entry where the UI allows).
 - **Edit drafts** — Work on requests that are not yet submitted or are sent back as not completed.
 - **Submit for review** — When the entry is ready, send it so an admin can approve or decline it.

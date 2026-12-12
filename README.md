@@ -1,6 +1,6 @@
 # SignBank
 
-A sign language dictionary platform with video-based entries, multilingual translations (Catalan, Spanish, English), phonological data, and a gloss request/approval workflow.
+A sign language dictionary platform with video-based entries, multilingual translations (Catalan, Spanish, English), phonological data, and a gloss request/approval workflow. Every page and API call requires an account; administrators create them.
 
 ## Tech Stack
 
