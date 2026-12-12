@@ -1,4 +1,5 @@
 import { NestFactory } from '@nestjs/core';
+import type { NestExpressApplication } from '@nestjs/platform-express';
 import { AppModule } from './app.module';
 import { ValidationPipe } from '@nestjs/common';
 import { getCorsOrigins, validateEnvironment } from './config/env.validation';
@@ -6,7 +7,9 @@ import { getCorsOrigins, validateEnvironment } from './config/env.validation';
 async function bootstrap() {
   validateEnvironment();
 
-  const app = await NestFactory.create(AppModule);
+  const app = await NestFactory.create<NestExpressApplication>(AppModule);
+  // Requests arrive through nginx/Traefik on private networks; use the client IP they forward for rate limits.
+  app.set('trust proxy', 'loopback, linklocal, uniquelocal');
 
   app.enableCors({
     origin: getCorsOrigins(),
