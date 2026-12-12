@@ -1,13 +1,10 @@
-import { Controller, Post, Put, Delete, Body, Param, UseGuards } from '@nestjs/common';
+import { Controller, Post, Put, Delete, Body, Param } from '@nestjs/common';
 import { ExamplesService } from './examples.service';
 import { CreateExampleDto, UpdateExampleDto } from './dto/example.dto';
-import { JwtGuard } from '../auth/guard/jwt.guard';
-import { RolesGuard } from '../auth/guard/roles.guard';
 import { GetUser } from '../auth/decorator/get-user.decorator';
 import { GlossAccessService, GlossEditor } from '../gloss-access/gloss-access.service';
 
 @Controller('examples')
-@UseGuards(JwtGuard, RolesGuard)
 export class ExamplesController {
   constructor(
     private readonly examplesService: ExamplesService,

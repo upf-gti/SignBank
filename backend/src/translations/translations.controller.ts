@@ -1,13 +1,10 @@
-import { Controller, Post, Put, Delete, Body, Param, UseGuards } from '@nestjs/common';
+import { Controller, Post, Put, Delete, Body, Param } from '@nestjs/common';
 import { TranslationsService } from './translations.service';
 import { CreateTranslationDto, UpdateTranslationDto } from './dto/translation.dto';
-import { JwtGuard } from '../auth/guard/jwt.guard';
-import { RolesGuard } from '../auth/guard/roles.guard';
 import { GetUser } from '../auth/decorator/get-user.decorator';
 import { GlossAccessService, GlossEditor } from '../gloss-access/gloss-access.service';
 
 @Controller('translations')
-@UseGuards(JwtGuard, RolesGuard)
 export class TranslationsController {
   constructor(
     private readonly translationsService: TranslationsService,

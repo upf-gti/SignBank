@@ -1,13 +1,10 @@
-import { Controller, Post, Body, Put, Param, Delete, UseGuards } from '@nestjs/common';
+import { Controller, Post, Body, Put, Param, Delete } from '@nestjs/common';
 import { SignVideosService } from './sign-videos.service';
 import { CreateSignVideoDto, UpdateSignVideoDto } from './dto';
-import { JwtGuard } from '../auth/guard/jwt.guard';
-import { RolesGuard } from '../auth/guard/roles.guard';
 import { GetUser } from '../auth/decorator/get-user.decorator';
 import { GlossAccessService, GlossEditor } from '../gloss-access/gloss-access.service';
 
 @Controller('sign-videos')
-@UseGuards(JwtGuard, RolesGuard)
 export class SignVideosController {
   constructor(
     private readonly signVideosService: SignVideosService,

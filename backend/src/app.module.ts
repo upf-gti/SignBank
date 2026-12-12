@@ -1,4 +1,7 @@
 import { Module } from '@nestjs/common';
+import { APP_GUARD } from '@nestjs/core';
+import { JwtGuard } from './auth/guard/jwt.guard';
+import { RolesGuard } from './auth/guard/roles.guard';
 import { ScheduleModule } from '@nestjs/schedule';
 import { AppController } from './app.controller';
 import { AppService } from './app.service';
@@ -42,6 +45,11 @@ import { PhonologyValuesModule } from './phonology-values/phonology-values.modul
     BulkImportModule,
   ],
   controllers: [AppController],
-  providers: [AppService],
+  providers: [
+    AppService,
+    // Every route requires a valid JWT unless it is marked @Public(); roles are checked after it.
+    { provide: APP_GUARD, useClass: JwtGuard },
+    { provide: APP_GUARD, useClass: RolesGuard },
+  ],
 })
 export class AppModule {}

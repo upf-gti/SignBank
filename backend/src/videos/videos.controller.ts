@@ -1,10 +1,8 @@
-import { BadRequestException, Controller, Post, Delete, UploadedFile, UseInterceptors, Body, Param, Get, Query, Req, Res, UseGuards } from '@nestjs/common';
+import { BadRequestException, Controller, Post, Delete, UploadedFile, UseInterceptors, Body, Param, Get, Query, Req, Res } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { VideosService } from './videos.service';
 import { diskStorage } from 'multer';
 import { join } from 'path';
-import { JwtGuard } from '../auth/guard/jwt.guard';
-import { RolesGuard } from '../auth/guard/roles.guard';
 import { Public } from '../auth/decorator/public.decorator';
 import { GetUser } from '../auth/decorator/get-user.decorator';
 import { GlossAccessService, GlossEditor } from '../gloss-access/gloss-access.service';
@@ -15,7 +13,6 @@ import type { Request, Response } from 'express';
 const UPLOAD_TMP_DIR = join(process.cwd(), 'uploads', 'tmp');
 
 @Controller('videos')
-@UseGuards(JwtGuard, RolesGuard)
 export class VideosController {
   constructor(
     private readonly videosService: VideosService,

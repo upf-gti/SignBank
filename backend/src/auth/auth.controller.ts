@@ -4,11 +4,9 @@ import {
   Controller,
   Post,
   Get,
-  UseGuards,
-  UnauthorizedException,
+  UnauthorizedException
 } from '@nestjs/common';
 import { AuthService } from './auth.service';
-import { JwtGuard } from './guard/jwt.guard';
 import { GetUser } from './decorator/get-user.decorator';
 import { Public } from './decorator/public.decorator';
 import { LoginDto } from './dto/login.dto';
@@ -38,19 +36,16 @@ export class AuthController {
     return this.authService.refreshTokens(body.refresh_token);
   }
 
-  @UseGuards(JwtGuard)
   @Post('logout')
   async logout(@GetUser('id') userId: string) {
     return this.authService.logout(userId);
   }
 
-  @UseGuards(JwtGuard)
   @Get('profile')
   getProfile(@GetUser('id') userId: string) {
     return this.authService.getProfile(userId);
   }
 
-  @UseGuards(JwtGuard)
   @Get('verify')
   async verifyToken(@GetUser() user: any) {
     return { valid: true, user: { id: user.id, email: user.email, role: user.role } };

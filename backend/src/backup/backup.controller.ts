@@ -1,12 +1,9 @@
-import { Controller, Post, Get, UseGuards, HttpCode, HttpStatus } from '@nestjs/common';
+import { Controller, Post, Get, HttpCode, HttpStatus } from '@nestjs/common';
 import { BackupService } from './backup.service';
-import { JwtGuard } from '../auth/guard/jwt.guard';
-import { RolesGuard } from '../auth/guard/roles.guard';
 import { Roles } from '../auth/decorator/roles.decorator';
 import { Role } from '@prisma/client';
 
 @Controller('backup')
-@UseGuards(JwtGuard, RolesGuard)
 export class BackupController {
   constructor(private readonly backupService: BackupService) {}
 
@@ -21,7 +18,7 @@ export class BackupController {
     return {
       success: true,
       message: result,
-      timestamp: new Date().toISOString(),
+      timestamp: new Date().toISOString()
     };
   }
 

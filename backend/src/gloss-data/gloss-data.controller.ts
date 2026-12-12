@@ -1,14 +1,11 @@
-import { Controller, Get, Post, Put, Body, Patch, Param, Delete, UseGuards } from '@nestjs/common';
+import { Controller, Get, Post, Put, Body, Patch, Param, Delete } from '@nestjs/common';
 import { GlossDataService } from './gloss-data.service';
-import { JwtGuard } from '../auth/guard/jwt.guard';
-import { RolesGuard } from '../auth/guard/roles.guard';
 import { Roles } from '../auth/decorator/roles.decorator';
 import { Role, Language } from '@prisma/client';
 import { UpdateDefinitionDto, UpdateDefinitionTranslationDto } from './dto/update-definition.dto';
 import { UpdateCompoundDto } from './dto/update-compound.dto';
 
 @Controller('gloss-data')
-@UseGuards(JwtGuard, RolesGuard)
 export class GlossDataController {
   constructor(private readonly glossDataService: GlossDataService) {}
 
