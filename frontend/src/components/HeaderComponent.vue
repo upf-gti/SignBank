@@ -136,7 +136,7 @@
           v-ripple
           clickable
           class="rounded-borders"
-          @click="userStore.logout"
+          @click="logout"
         >
           <q-item-section avatar>
             <q-icon
@@ -185,9 +185,11 @@
 import { inject, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import useUser from 'src/stores/user.store'
+import { useAuthentication } from 'src/hooks/useAuthentication'
 import translate from 'src/utils/translate'
 
 const userStore = useUser()
+const { logout } = useAuthentication()
 const route = useRoute()
 const router = useRouter()
 const isSidebarOpen = ref(false)
