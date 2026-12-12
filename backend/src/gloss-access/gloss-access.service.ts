@@ -80,6 +80,25 @@ export class GlossAccessService {
     await this.assertCanEditGlossData(user, translation.glossDataId);
   }
 
+  // A file referenced by nothing is an abandoned upload, so anyone logged in may remove it.
+  async assertCanDeleteStoredVideo(user: GlossEditor, path: string): Promise<void> {
+    if (user.role === Role.ADMIN) return;
+
+    const [videos, examples, definitions] = await Promise.all([
+      this.prisma.video.findMany({ where: { url: path }, select: { signVideoId: true } }),
+      this.prisma.example.findMany({ where: { exampleVideoURL: path }, select: { glossDataId: true } }),
+      this.prisma.definition.findMany({ where: { videoDefinitionUrl: path }, select: { glossDataId: true } }),
+    ]);
+
+    for (const video of videos) {
+      await this.assertCanEditSignVideo(user, video.signVideoId);
+    }
+    const glossDataIds = new Set([...examples, ...definitions].map((row) => row.glossDataId));
+    for (const glossDataId of glossDataIds) {
+      await this.assertCanEditGlossData(user, glossDataId);
+    }
+  }
+
   async assertCanEditSignVideo(user: GlossEditor, signVideoId: string): Promise<void> {
     const signVideo = await this.prisma.signVideo.findUnique({
       where: { id: signVideoId },

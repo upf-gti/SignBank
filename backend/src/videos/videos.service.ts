@@ -1,11 +1,23 @@
-import { Injectable, HttpException, HttpStatus } from '@nestjs/common';
+import { Injectable, HttpException, HttpStatus, BadRequestException, BadGatewayException, Logger } from '@nestjs/common';
 import { createReadStream } from 'fs';
-import { stat, unlink } from 'fs/promises';
+import { open, stat, unlink } from 'fs/promises';
 import axios from 'axios';
 import { basename } from 'path';
 import { Readable } from 'stream';
 import type { Request, Response } from 'express';
 import { isDriveFileId, isGoogleDriveUrl } from './google-drive.util';
+import { isStoredVideoPath, sniffVideoMime, UPLOAD_EXTENSION_BY_MIME, UploadType } from './video-files';
+
+async function readHead(path: string, length: number): Promise<Buffer> {
+  const handle = await open(path, 'r');
+  try {
+    const buffer = Buffer.alloc(length);
+    const { bytesRead } = await handle.read(buffer, 0, length, 0);
+    return buffer.subarray(0, bytesRead);
+  } finally {
+    await handle.close();
+  }
+}
 
 function asHeaderString(value: unknown, fallback?: string): string | undefined {
   if (value == null || typeof value === 'boolean') {
@@ -19,6 +31,7 @@ function asHeaderString(value: unknown, fallback?: string): string | undefined {
 
 @Injectable()
 export class VideosService {
+  private readonly logger = new Logger(VideosService.name);
   private readonly dufsUrl = process.env.DUFS_URL || 'http://localhost:5000';
 
   private dufsAuth() {
@@ -35,62 +48,39 @@ export class VideosService {
     }
   }
 
-  async uploadVideo(file: any, type: 'gloss' | 'example' | 'definition' = 'gloss'): Promise<{ url: string }> {
+  async uploadVideo(file: Express.Multer.File, type: UploadType): Promise<{ url: string }> {
     try {
-      const fileStream = createReadStream(file.path);
+      const mime = sniffVideoMime(await readHead(file.path, 12));
+      if (!mime || !UPLOAD_EXTENSION_BY_MIME[mime]) {
+        throw new BadRequestException('The file is not an MP4, WebM or OGG video');
+      }
+
+      const baseDir = `${type}-videos`;
+      const filename = `${basename(file.path)}${UPLOAD_EXTENSION_BY_MIME[mime]}`;
       const stats = await stat(file.path);
-      // Use the filename that Multer generated (the basename of the full path)
-      const uniqueFilename = basename(file.path);
-      let baseDir: string;
-      
-      switch (type) {
-        case 'example':
-          baseDir = 'example-videos';
-          break;
-        case 'definition':
-          baseDir = 'definition-videos';
-          break;
-        default:
-          baseDir = 'gloss-videos';
-      }
-      
-      const uploadUrl = `${this.dufsUrl}/${baseDir}/${uniqueFilename}`;
-      
-      await axios.put(uploadUrl, fileStream, {
-        auth: this.dufsAuth(),
-        headers: {
-          'Content-Type': file.mimetype,
-          'Content-Length': stats.size,
-        },
-        maxBodyLength: Infinity,
-        maxContentLength: Infinity,
-      });
 
-      // Clean up the temporary file
-      await unlink(file.path);
-
-      // Return relative path instead of full URL
-      return {
-        url: `${baseDir}/${uniqueFilename}`,
-      };
-    } catch (error) {
-      // Clean up the temporary file in case of error
       try {
-        await unlink(file.path);
-      } catch {
-        // Ignore cleanup errors
+        await axios.put(`${this.dufsUrl}/${baseDir}/${filename}`, createReadStream(file.path), {
+          auth: this.dufsAuth(),
+          headers: {
+            'Content-Type': mime,
+            'Content-Length': stats.size,
+          },
+          maxBodyLength: Infinity,
+          maxContentLength: Infinity,
+        });
+      } catch (error) {
+        this.logger.error(`video upload to file server failed: ${(error as Error).message}`);
+        throw new BadGatewayException('Failed to store the video');
       }
-      
-      throw new HttpException(
-        'Failed to upload video',
-        HttpStatus.INTERNAL_SERVER_ERROR,
-      );
+
+      return { url: `${baseDir}/${filename}` };
+    } finally {
+      await unlink(file.path).catch(() => undefined);
     }
   }
 
   async deleteVideo(videoUrl: string): Promise<void> {
-    console.log('Deleting video', videoUrl);
-
     if (
       isGoogleDriveUrl(videoUrl) ||
       videoUrl.startsWith('http://') ||
@@ -99,16 +89,16 @@ export class VideosService {
       return;
     }
 
+    if (!isStoredVideoPath(videoUrl)) {
+      throw new BadRequestException('Invalid video path');
+    }
+
     try {
-      // The videoUrl is already in the format "baseDir/filename"
-      const deleteUrl = `${this.dufsUrl}/${videoUrl}`;
-      
-      await axios.delete(deleteUrl, { auth: this.dufsAuth() });
-    } catch {
-      throw new HttpException(
-        'Failed to delete video',
-        HttpStatus.INTERNAL_SERVER_ERROR,
-      );
+      await axios.delete(`${this.dufsUrl}/${videoUrl}`, { auth: this.dufsAuth() });
+    } catch (error) {
+      if (axios.isAxiosError(error) && error.response?.status === 404) return;
+      this.logger.error(`video delete on file server failed: ${(error as Error).message}`);
+      throw new BadGatewayException('Failed to delete video');
     }
   }
 

@@ -89,11 +89,7 @@ export class ExamplesService {
     }
 
     if (example.exampleVideoURL) {
-      try {
-        await this.videosService.deleteVideo(example.exampleVideoURL);
-      } catch {
-        throw new NotFoundException('Failed to delete video file');
-      }
+      await this.videosService.deleteVideo(example.exampleVideoURL);
     }
 
     await this.prisma.example.update({

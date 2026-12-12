@@ -19,7 +19,10 @@ describe('GlossAccessService', () => {
       glossTranslation: { findUnique: jest.fn() },
       signVideo: { findUnique: jest.fn() },
       compoundPart: { findFirst: jest.fn() },
+      video: { findMany: jest.fn().mockResolvedValue([]) },
     };
+    prisma.example.findMany = jest.fn().mockResolvedValue([]);
+    prisma.definition.findMany = jest.fn().mockResolvedValue([]);
     service = new GlossAccessService(prisma);
   });
 
@@ -109,6 +112,30 @@ describe('GlossAccessService', () => {
     ])('%s returns 404 for an unknown id', async (method, model) => {
       prisma[model].findUnique.mockResolvedValue(null);
       await expect((service as any)[method](user, 'missing')).rejects.toBeInstanceOf(NotFoundException);
+    });
+  });
+
+  describe('assertCanDeleteStoredVideo', () => {
+    it('lets admins delete any stored video', async () => {
+      await expect(service.assertCanDeleteStoredVideo(admin, 'gloss-videos/a.mp4')).resolves.toBeUndefined();
+      expect(prisma.video.findMany).not.toHaveBeenCalled();
+    });
+
+    it('lets a user delete an upload nothing references yet', async () => {
+      await expect(service.assertCanDeleteStoredVideo(user, 'gloss-videos/a.mp4')).resolves.toBeUndefined();
+    });
+
+    it('lets a user delete a video used only by their own draft', async () => {
+      prisma.example.findMany.mockResolvedValue([{ glossDataId: 'g-own' }]);
+      prisma.glossRequest.findUnique.mockResolvedValue({ creatorId: user.id, status: RequestStatus.NOT_COMPLETED });
+      await expect(service.assertCanDeleteStoredVideo(user, 'example-videos/a.mp4')).resolves.toBeUndefined();
+    });
+
+    it("forbids a user deleting a published gloss's video", async () => {
+      prisma.video.findMany.mockResolvedValue([{ signVideoId: 'sv1' }]);
+      prisma.signVideo.findUnique.mockResolvedValue({ glossDataId: 'g-published' });
+      prisma.glossRequest.findUnique.mockResolvedValue(null);
+      await expect(service.assertCanDeleteStoredVideo(user, 'gloss-videos/a.mp4')).rejects.toBeInstanceOf(ForbiddenException);
     });
   });
 });
