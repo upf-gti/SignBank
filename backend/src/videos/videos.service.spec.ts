@@ -11,7 +11,7 @@ describe('VideosService Drive streaming', () => {
 
   beforeEach(() => {
     jest.resetAllMocks();
-    mockedAxios.isAxiosError = axios.isAxiosError;
+    mockedAxios.isAxiosError = axios.isAxiosError as typeof mockedAxios.isAxiosError;
     process.env.GOOGLE_DRIVE_API_KEY = 'test-key';
     service = new VideosService();
   });
