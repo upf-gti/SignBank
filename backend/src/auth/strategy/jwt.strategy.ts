@@ -3,41 +3,36 @@ import { Injectable, UnauthorizedException } from '@nestjs/common';
 import { PassportStrategy } from '@nestjs/passport';
 import { ExtractJwt, Strategy } from 'passport-jwt';
 import { PrismaService } from '../../prisma/prisma.service';
+import { jwtSecret } from '../auth.config';
+import type { AccessTokenPayload } from '../auth.service';
 
 @Injectable()
 export class JwtStrategy extends PassportStrategy(Strategy, 'jwt') {
   constructor(private readonly prisma: PrismaService) {
     super({
       jwtFromRequest: ExtractJwt.fromAuthHeaderAsBearerToken(),
-      secretOrKey: process.env.JWT_SECRET || 'super-secret',
+      secretOrKey: jwtSecret(),
     });
   }
 
-  async validate(payload: any) {
-    if (!payload || !payload.sub) {
+  async validate(payload: AccessTokenPayload) {
+    if (!payload?.sub) {
       throw new UnauthorizedException('Invalid token payload');
     }
 
-    try {
-      // Find the user by ID from the token payload
-      const user = await this.prisma.user.findUnique({
-        where: { id: payload.sub }
-      });
-      
-      if (!user) {
-        throw new UnauthorizedException('User not found');
-      }
-      
-      // Remove password from user object
-      const { password, ...userWithoutPassword } = user;
-      
-      return {
-        ...userWithoutPassword,
-        userId: userWithoutPassword.id, // Include this for backward compatibility
-      };
-    } catch (error) {
-      console.error('JwtStrategy: Error during validation:', error);
-      throw error;
+    const user = await this.prisma.user.findUnique({
+      where: { id: payload.sub },
+    });
+
+    // A bumped tokenVersion (password or role change, forced logout) invalidates older tokens.
+    if (!user || user.tokenVersion !== payload.ver) {
+      throw new UnauthorizedException('Session is no longer valid');
     }
+
+    const { password, accessToken, refreshToken, ...userWithoutSecrets } = user;
+    return {
+      ...userWithoutSecrets,
+      userId: userWithoutSecrets.id,
+    };
   }
 }

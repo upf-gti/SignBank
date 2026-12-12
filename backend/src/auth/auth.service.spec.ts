@@ -1,27 +1,21 @@
-import { Test, TestingModule } from '@nestjs/testing';
+import { HttpException, UnauthorizedException } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
+import * as argon2 from 'argon2';
 import { AuthService } from './auth.service';
-import { UserRepository } from '../repositories/user.repository';
+import { LoginAttemptsService } from './login-attempts.service';
 
 describe('AuthService', () => {
-  let service: AuthService;
   let users: { findByEmail: jest.Mock; findById: jest.Mock };
+  let sessions: { create: jest.Mock; rotate: jest.Mock; revoke: jest.Mock; revokeAll: jest.Mock };
+  let jwt: { sign: jest.Mock };
+  let service: AuthService;
+  const user = { id: 'u1', email: 'u1@example.com', username: 'u1', role: 'USER', tokenVersion: 3 } as any;
 
-  beforeEach(async () => {
+  beforeEach(() => {
     users = { findByEmail: jest.fn(), findById: jest.fn() };
-    const module: TestingModule = await Test.createTestingModule({
-      providers: [
-        AuthService,
-        { provide: UserRepository, useValue: users },
-        { provide: JwtService, useValue: { sign: jest.fn(), signAsync: jest.fn() } },
-      ],
-    }).compile();
-
-    service = module.get<AuthService>(AuthService);
-  });
-
-  it('should be defined', () => {
-    expect(service).toBeDefined();
+    sessions = { create: jest.fn().mockResolvedValue('r'.repeat(80)), rotate: jest.fn(), revoke: jest.fn(), revokeAll: jest.fn() };
+    jwt = { sign: jest.fn().mockReturnValue('access') };
+    service = new AuthService(users as any, jwt as unknown as JwtService, sessions as any, new LoginAttemptsService());
   });
 
   it('getProfile does not return the password or tokens', async () => {
@@ -31,10 +25,58 @@ describe('AuthService', () => {
       password: 'hash',
       accessToken: 'access',
       refreshToken: 'refresh',
+      tokenVersion: 0,
     });
 
-    const profile = await service.getProfile('u1');
+    expect(await service.getProfile('u1')).toEqual({ id: 'u1', email: 'u1@example.com' });
+  });
 
-    expect(profile).toEqual({ id: 'u1', email: 'u1@example.com' });
+  it('login signs the current token version and opens a session', async () => {
+    const result = await service.login(user);
+
+    expect(jwt.sign).toHaveBeenCalledWith(expect.objectContaining({ sub: 'u1', ver: 3 }));
+    expect(sessions.create).toHaveBeenCalledWith('u1');
+    expect(result.refresh_token).toHaveLength(80);
+  });
+
+  it('refresh rotates the session and signs a new access token', async () => {
+    sessions.rotate.mockResolvedValue({ userId: 'u1', token: 'n'.repeat(80) });
+    users.findById.mockResolvedValue(user);
+
+    const result = await service.refreshTokens('o'.repeat(80));
+
+    expect(sessions.rotate).toHaveBeenCalledWith('o'.repeat(80));
+    expect(result).toEqual({ access_token: 'access', refresh_token: 'n'.repeat(80) });
+  });
+
+  it('refresh rejects malformed tokens without touching sessions', async () => {
+    await expect(service.refreshTokens('short')).rejects.toBeInstanceOf(UnauthorizedException);
+    expect(sessions.rotate).not.toHaveBeenCalled();
+  });
+
+  it('logout ends only the given session, or every session without one', async () => {
+    await service.logout('u1', 'r'.repeat(80));
+    expect(sessions.revoke).toHaveBeenCalledWith('r'.repeat(80));
+    expect(sessions.revokeAll).not.toHaveBeenCalled();
+
+    await service.logout('u1');
+    expect(sessions.revokeAll).toHaveBeenCalledWith('u1');
+  });
+
+  it('locks an account after repeated failed logins', async () => {
+    users.findByEmail.mockResolvedValue({ ...user, password: await argon2.hash('right-password') });
+
+    for (let i = 0; i < 10; i++) {
+      expect(await service.validateUser('u1@example.com', 'wrong')).toBeNull();
+    }
+
+    await expect(service.validateUser('U1@example.com', 'right-password')).rejects.toBeInstanceOf(HttpException);
+  });
+
+  it('accepts the right password and clears earlier failures', async () => {
+    users.findByEmail.mockResolvedValue({ ...user, password: await argon2.hash('right-password') });
+    await service.validateUser('u1@example.com', 'wrong');
+
+    expect(await service.validateUser('u1@example.com', 'right-password')).toMatchObject({ id: 'u1' });
   });
 });

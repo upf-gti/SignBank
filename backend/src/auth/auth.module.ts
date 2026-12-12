@@ -8,6 +8,10 @@ import { JwtStrategy } from './strategy/jwt.strategy';
 import { JwtGuard } from './guard/jwt.guard';
 import { PrismaModule } from '../prisma/prisma.module';
 import { UserRepository } from '../repositories/user.repository';
+import { ThrottlerModule } from '@nestjs/throttler';
+import { SessionsService } from './sessions.service';
+import { LoginAttemptsService } from './login-attempts.service';
+import { accessTokenTtl, jwtSecret } from './auth.config';
 
 @Module({
   imports: [
@@ -15,14 +19,17 @@ import { UserRepository } from '../repositories/user.repository';
       defaultStrategy: 'jwt',
       session: false 
     }),
-    JwtModule.register({
-      secret: process.env.JWT_SECRET || 'super-secret',
-      signOptions: { expiresIn: '15m' }, // Access tokens expire in 15 minutes
+    JwtModule.registerAsync({
+      useFactory: () => ({
+        secret: jwtSecret(),
+        signOptions: { expiresIn: accessTokenTtl() },
+      }),
     }),
+    ThrottlerModule.forRoot([{ name: 'auth', ttl: 60_000, limit: 10 }]),
     PrismaModule,
   ],
-  providers: [AuthService, JwtStrategy, JwtGuard, UserRepository],
+  providers: [AuthService, JwtStrategy, JwtGuard, UserRepository, SessionsService, LoginAttemptsService],
   controllers: [AuthController],
-  exports: [JwtGuard, JwtStrategy, PassportModule, JwtModule],
+  exports: [JwtGuard, JwtStrategy, PassportModule, JwtModule, SessionsService],
 })
 export class AuthModule {}
