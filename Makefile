@@ -42,8 +42,8 @@ build: ## Rebuild all containers
 logs: ## Tail logs for all services
 	$(COMPOSE_LOCAL) logs -f
 
-seed: ## Run the database seed script
-	$(COMPOSE_LOCAL) exec backend npx prisma db seed
+seed: ## Wipe the local database and reseed it with sample data
+	$(COMPOSE_LOCAL) exec -e ALLOW_DESTRUCTIVE_SEED=true backend npx prisma db seed
 
 migrate: ## Run pending database migrations
 	$(COMPOSE_LOCAL) exec backend npx prisma migrate deploy

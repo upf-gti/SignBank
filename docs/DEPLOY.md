@@ -93,7 +93,7 @@ Copy `.env.example` → `.env` and set:
 | `DUFS_USER` / `DUFS_PASSWORD` | Yes | Account the backend uses to write to Dufs. Letters and digits only (it is passed on the Dufs command line). Anonymous users can only read files |
 | `GOOGLE_DRIVE_API_KEY` | If DB has Drive URLs | Google Cloud API key with Drive API enabled. Files must be shared as **Anyone with the link** |
 | `ADMIN_EMAIL` / `ADMIN_PASSWORD` | First deploy | Creates admin if none exists |
-| `SEED_DB` | Test only | Set `true` once for sample data, then remove |
+| `SEED_DB` | Test only | `true` seeds sample data, but only into an empty database and never with `NODE_ENV=production` (Dockploy/production images) unless `ALLOW_DESTRUCTIVE_SEED=true`, which wipes the database |
 
 **Google Drive videos:** create a Google Cloud API key, enable the **Google Drive API**, and set `GOOGLE_DRIVE_API_KEY`. An API key cannot use your personal Drive permissions — share the video folder as **Anyone with the link** (Viewer). Restrict the key to the Drive API (and optionally your server IPs).
 
@@ -166,7 +166,7 @@ Expected: `Database schema is up to date`
 4. Check migration status
 5. Run smoke tests
 
-Do **not** set `SEED_DB=true` on updates — it re-runs seed data.
+Never leave `ALLOW_DESTRUCTIVE_SEED=true` set: with it the seed wipes the database on every restart.
 
 ---
 

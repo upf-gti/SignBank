@@ -4,7 +4,8 @@
 #   /api/*      → backend:3000  (strips /api)
 #   /lscassets  → dufs:5000
 #
-# Set all secrets in Dockploy env UI. Use SEED_DB=true only on first deploy.
+# Set all secrets in Dockploy env UI. The seed never runs here (NODE_ENV=production)
+# unless ALLOW_DESTRUCTIVE_SEED=true is also set, which wipes the database.
 
 networks:
   signbank:

@@ -134,7 +134,7 @@ For a clean test environment:
 1. Delete/recreate Postgres volume in Dockploy
 2. Deploy with empty DB
 3. Backend runs `migrate deploy` → both migrations apply
-4. Set `SEED_DB=true` **once** if sample data needed
+4. For sample data, set `SEED_DB=true` and `ALLOW_DESTRUCTIVE_SEED=true` for that one deploy, then remove both (seeded admins get random passwords printed in the backend logs)
 5. Confirm `migrate status` is up to date
 6. From this point: **forward migrations only**
 
