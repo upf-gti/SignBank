@@ -82,8 +82,8 @@ export class AuthService {
   async getProfile(userId: string) {
     const user = await this.users.findById(userId);
     if (!user) throw new UnauthorizedException('User not found');
-    const { password: _, ...userWithoutPassword } = user;
-    return userWithoutPassword;
+    const { password: _, accessToken: __, refreshToken: ___, ...profile } = user;
+    return profile;
   }
 
   async refreshTokens(refreshToken: string) {
