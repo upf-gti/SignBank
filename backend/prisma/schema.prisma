@@ -137,9 +137,22 @@ model User {
     createdAt        DateTime       @default(now())
     accessToken      String?
     refreshToken     String?
+    tokenVersion     Int            @default(0)
+    sessions         Session[]
     glossRequests    GlossRequest[] @relation("Creator")
     acceptedRequests GlossRequest[] @relation("Acceptor")
     deniedRequests   GlossRequest[] @relation("Denier")
+}
+
+model Session {
+    id        String   @id @default(uuid())
+    user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+    userId    String
+    tokenHash String   @unique
+    expiresAt DateTime
+    createdAt DateTime @default(now())
+
+    @@index([userId])
 }
 
 model DictionaryEntry {

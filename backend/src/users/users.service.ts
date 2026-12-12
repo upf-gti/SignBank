@@ -3,12 +3,16 @@ import { UserRepository } from '../repositories/user.repository';
 import { Prisma, Role } from '@prisma/client';
 import * as argon2 from 'argon2';
 import { CreateUserDto } from './dto/create-user.dto';
+import { SessionsService } from '../auth/sessions.service';
 
 @Injectable()
 export class UsersService {
   private readonly logger = new Logger(UsersService.name);
 
-  constructor(private readonly userRepository: UserRepository) {}
+  constructor(
+    private readonly userRepository: UserRepository,
+    private readonly sessions: SessionsService,
+  ) {}
 
   async createUser(dto: CreateUserDto, createdById: string) {
     if (await this.userRepository.findByUsername(dto.username)) {
@@ -62,6 +66,7 @@ export class UsersService {
     }
 
     const updatedUser = await this.userRepository.update(userId, { role: newRole });
+    await this.sessions.revokeAll(userId);
     const { password, accessToken, refreshToken, ...userWithoutSensitiveData } = updatedUser;
     return userWithoutSensitiveData;
   }
@@ -96,6 +101,7 @@ export class UsersService {
 
     const hashedPassword = await argon2.hash(newPassword);
     const updatedUser = await this.userRepository.update(userId, { password: hashedPassword });
+    await this.sessions.revokeAll(userId);
     const { password, accessToken, refreshToken, ...userWithoutSensitiveData } = updatedUser;
     return userWithoutSensitiveData;
   }
