@@ -30,7 +30,7 @@ describe('UsersService.createUser', () => {
         ...data,
       })),
     };
-    service = new UsersService(repo);
+    service = new UsersService(repo, { revokeAll: jest.fn() } as any);
   });
 
   it('creates a USER by default with a hashed password and no secrets in the response', async () => {
