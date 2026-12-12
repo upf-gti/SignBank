@@ -30,9 +30,11 @@ The backend will automatically run database migrations and seed dev data on firs
 
 The app will be available at `https://localhost` (you may need to accept the self-signed certificate).
 
-Default dev credentials (10 admin accounts are created):
+Default credentials **on a local dev machine only** (10 admin accounts are created):
 - **Admin 1**: `admin1@signbank.com` / `admin1123`
 - **Admin 2-10**: same pattern (`admin{N}@signbank.com` / `admin{N}123`)
+
+In any other environment the seeded admins get random passwords, printed once in the backend logs.
 
 ## Common Commands
 
@@ -111,10 +113,10 @@ The database is managed with **Prisma**:
 
 - **Schema**: `backend/prisma/schema.prisma`
 - **Migrations**: `backend/prisma/migrations/` -- created with `npx prisma migrate dev` during development, applied with `npx prisma migrate deploy` in containers
-- **Seed**: `backend/prisma/seed.ts` -- for dev/test only; creates sample glosses and users. Never runs in production.
+- **Seed**: `backend/prisma/seed.ts` -- for dev/test only; wipes every table, then creates sample glosses and users. It only runs on an empty database and never with `NODE_ENV=production`, unless `ALLOW_DESTRUCTIVE_SEED=true` is set.
 - **Admin bootstrap**: handled by the application itself on startup (`AppService.onApplicationBootstrap`). If no admin exists, one is created from `ADMIN_EMAIL` / `ADMIN_PASSWORD` env vars.
 
-On container startup, `docker-entrypoint.sh` automatically runs `prisma migrate deploy`. If `SEED_DB=true` is set (default in local and test environments), it also runs the seed script.
+On container startup, `docker-entrypoint.sh` automatically runs `prisma migrate deploy`. If `SEED_DB=true` is set (default in local and test environments), it also runs the seed script, which does nothing once the database has data, so restarts keep your data. `make seed` wipes and reseeds the local database on purpose.
 
 ## Database Backups
 
@@ -143,7 +145,7 @@ All environments include an automatic PostgreSQL backup service using [`kartoza/
 |---|---|---|
 | Local dev | `docker-compose-local.yaml` | Hot reload, debug port 9229, `SEED_DB=true` |
 | Test | `docker-compose-test.yaml` | Built images, `SEED_DB=true` |
-| Production | `docker-compose-production.yaml` | Built images, no auto-seed, set `SEED_DB=true` only on initial deploy |
+| Production | `docker-compose-production.yaml` | Built images, never seeded |
 
 ## Production Deployment
 
