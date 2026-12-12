@@ -3,20 +3,16 @@ import {
   Controller,
   Post,
   UploadedFiles,
-  UseGuards,
   UseInterceptors,
-  Body,
+  Body
 } from '@nestjs/common';
 import { FilesInterceptor } from '@nestjs/platform-express';
 import { memoryStorage } from 'multer';
-import { JwtGuard } from '../auth/guard/jwt.guard';
-import { RolesGuard } from '../auth/guard/roles.guard';
 import { Roles } from '../auth/decorator/roles.decorator';
 import { Role } from '@prisma/client';
 import { BulkImportService } from './bulk-import.service';
 
 @Controller('bulk-import')
-@UseGuards(JwtGuard, RolesGuard)
 @Roles(Role.ADMIN)
 export class BulkImportController {
   constructor(private readonly bulkImportService: BulkImportService) {}

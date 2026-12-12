@@ -1,14 +1,11 @@
-import { Controller, Get, Post, Body, UseGuards, Request, Param } from '@nestjs/common';
+import { Controller, Get, Post, Body, Request, Param } from '@nestjs/common';
 import { GlossRequestsService } from './gloss-requests.service';
-import { JwtGuard } from '../auth/guard/jwt.guard';
-import { RolesGuard } from '../auth/guard/roles.guard';
 import { Roles } from '../auth/decorator/roles.decorator';
 import { Role } from '@prisma/client';
 import { CreateGlossRequestDto } from './dto/create-gloss-request.dto';
 import { DeclineGlossRequestDto } from './dto/decline-gloss-request.dto';
 
 @Controller('gloss-requests')
-@UseGuards(JwtGuard, RolesGuard)
 export class GlossRequestsController {
   constructor(private readonly glossRequestsService: GlossRequestsService) {}
 

@@ -1,6 +1,6 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
-import { GlossStatus } from '@prisma/client'
+import { GlossStatus, Role } from '@prisma/client'
 import { compoundPartsInclude } from './compound-include';
 import { flattenPhonologyInTree, videoDataPhonologyInclude } from '../phonology-values/phonology-video-data';
 
@@ -8,7 +8,8 @@ import { flattenPhonologyInTree, videoDataPhonologyInclude } from '../phonology-
 export class GlossesService {
   constructor(private prisma: PrismaService) {}
 
-  async getGlossById(id: string) {
+  async getGlossById(id: string, viewer: { id: string; role: Role }) {
+    const isAdmin = viewer.role === Role.ADMIN;
     const gloss = await this.prisma.glossData.findUnique({
       where: { id },
       include: {
@@ -68,6 +69,9 @@ export class GlossesService {
               },
             },
           },
+          ...(isAdmin
+            ? {}
+            : { where: { sourceGloss: { dictionaryEntry: { status: GlossStatus.PUBLISHED } } } }),
           omit: {
             id: true,
           },
@@ -103,6 +107,9 @@ export class GlossesService {
 
     if (!gloss) {
       throw new NotFoundException(`Gloss with ID ${id} not found`);
+    }
+    if (!isAdmin && gloss.glossRequest?.creatorId !== viewer.id) {
+      gloss.glossRequest = null;
     }
 
     return flattenPhonologyInTree(gloss);

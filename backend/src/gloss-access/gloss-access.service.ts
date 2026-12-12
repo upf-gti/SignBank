@@ -1,5 +1,5 @@
 import { ForbiddenException, Injectable, Logger, NotFoundException } from '@nestjs/common';
-import { RequestStatus, Role } from '@prisma/client';
+import { GlossStatus, RequestStatus, Role } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 
 export interface GlossEditor {
@@ -33,6 +33,24 @@ export class GlossAccessService {
       );
       throw new ForbiddenException('You cannot edit this gloss');
     }
+  }
+
+  // Users see published glosses and the glosses of their own requests; 404 hides the rest.
+  async assertCanViewGlossData(user: GlossEditor, glossDataId: string): Promise<void> {
+    if (user.role === Role.ADMIN) return;
+
+    const gloss = await this.prisma.glossData.findUnique({
+      where: { id: glossDataId },
+      select: {
+        dictionaryEntry: { select: { status: true } },
+        glossRequest: { select: { creatorId: true } },
+      },
+    });
+
+    const visible =
+      gloss?.dictionaryEntry?.status === GlossStatus.PUBLISHED ||
+      gloss?.glossRequest?.creatorId === user.id;
+    if (!visible) throw new NotFoundException('Gloss not found');
   }
 
   async assertCanEditDefinition(user: GlossEditor, definitionId: string): Promise<void> {

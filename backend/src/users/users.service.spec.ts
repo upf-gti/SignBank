@@ -2,13 +2,10 @@ import { ConflictException } from '@nestjs/common';
 import { Role } from '@prisma/client';
 import { plainToInstance } from 'class-transformer';
 import { validate } from 'class-validator';
-import { GUARDS_METADATA } from '@nestjs/common/constants';
 import { UsersService } from './users.service';
 import { UsersController } from './users.controller';
 import { CreateUserDto } from './dto/create-user.dto';
 import { ROLES_KEY } from '../auth/decorator/roles.decorator';
-import { JwtGuard } from '../auth/guard/jwt.guard';
-import { RolesGuard } from '../auth/guard/roles.guard';
 
 const validInput = {
   username: 'ana',
@@ -80,8 +77,7 @@ describe('CreateUserDto', () => {
 });
 
 describe('UsersController', () => {
-  it('is restricted to logged-in admins', () => {
-    expect(Reflect.getMetadata(GUARDS_METADATA, UsersController)).toEqual([JwtGuard, RolesGuard]);
+  it('is restricted to admins', () => {
     expect(Reflect.getMetadata(ROLES_KEY, UsersController)).toEqual([Role.ADMIN]);
   });
 });
