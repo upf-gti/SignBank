@@ -51,20 +51,6 @@ export function useAuthentication() {
     }
   }
 
-  async function register(username: string, email: string, password: string) {
-    try {
-      isLoading.value = true
-      error.value = null
-      const { data } = await api.auth.register({ username, email, password })
-      return data
-    } catch (err: any) {
-      error.value = err.response?.data?.message || 'Registration failed'
-      throw err
-    } finally {
-      isLoading.value = false
-    }
-  }
-
   async function refreshToken() {
     if (isRefreshing.value) {
       // If a refresh is already in progress, wait for it
@@ -99,7 +85,6 @@ export function useAuthentication() {
 
   return {
     login,
-    register,
     logout,
     refreshToken,
     verifyAuth,

@@ -104,8 +104,6 @@ export const api = {
   auth: {
     login: (data: { email: string; password: string }) =>
       apiClient.post('/auth/login', data),
-    register: (data: { email: string; password: string; username: string }) =>
-      apiClient.post('/auth/register', data),
     logout: () => apiClient.post('/auth/logout'),
     refresh: (data: { refresh_token: string }) =>
       apiClient.post('/auth/refresh', data),
@@ -207,6 +205,8 @@ export const api = {
   // Users endpoints (admin only)
   users: {
     getAll: () => apiClient.get('/users'),
+    create: (data: { username: string; email: string; name: string; lastName: string; password: string; role: 'ADMIN' | 'USER' }) =>
+      apiClient.post('/users', data),
     updateRole: (userId: string, role: 'ADMIN' | 'USER') =>
       apiClient.put(`/users/${userId}/role`, { role }),
     delete: (userId: string) => apiClient.delete(`/users/${userId}`),
