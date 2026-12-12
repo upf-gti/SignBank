@@ -22,21 +22,8 @@ export class RolesGuard implements CanActivate {
     const { user } = context.switchToHttp().getRequest();
 
     // If no user is present in the request, deny access
-    if (!user) {
-      throw new ForbiddenException('No user found in request');
-    }
-
-    // If user has no role, deny access
-    if (!user.role) {
-      throw new ForbiddenException('User has no role assigned');
-    }
-
-    const hasRole = requiredRoles.some((role) => user.role === role);
-    
-    if (!hasRole) {
-      throw new ForbiddenException(
-        `User role ${user.role} does not have permission to access this resource. Required roles: ${requiredRoles.join(', ')}`,
-      );
+    if (!user?.role || !requiredRoles.includes(user.role)) {
+      throw new ForbiddenException('You do not have permission to do this');
     }
 
     return true;
