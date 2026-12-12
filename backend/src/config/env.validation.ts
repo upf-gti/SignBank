@@ -10,6 +10,8 @@ export function validateEnvironment(): void {
     'TYPESENSE_HOST',
     'TYPESENSE_PORT',
     'DUFS_URL',
+    'DUFS_USER',
+    'DUFS_PASSWORD',
   ];
 
   const missing = required.filter((key) => !process.env[key]?.trim());

@@ -90,6 +90,7 @@ Copy `.env.example` → `.env` and set:
 | `TYPESENSE_HOST` | Yes | `typesense` in Docker network |
 | `TYPESENSE_PORT` | Yes | `8108` |
 | `DUFS_URL` | Yes | `http://dufs:5000` in Docker |
+| `DUFS_USER` / `DUFS_PASSWORD` | Yes | Account the backend uses to write to Dufs. Letters and digits only (it is passed on the Dufs command line). Anonymous users can only read files |
 | `GOOGLE_DRIVE_API_KEY` | If DB has Drive URLs | Google Cloud API key with Drive API enabled. Files must be shared as **Anyone with the link** |
 | `ADMIN_EMAIL` / `ADMIN_PASSWORD` | First deploy | Creates admin if none exists |
 | `SEED_DB` | Test only | Set `true` once for sample data, then remove |
@@ -178,6 +179,8 @@ When using `docker-compose.dockploy.yaml` (no outer nginx container), publish **
 | `/` | frontend | 80 |
 | `/api/*` | frontend → backend | 3000 (frontend nginx strips `/api`) |
 | `/lscassets/*` | frontend → dufs | 5000 |
+
+Do **not** publish the `dufs` service directly (e.g. a Traefik domain with path `/lscassets` → dufs:5000). The frontend nginx is what limits `/lscassets` to GET/HEAD on video files and stops uploaded files from being rendered as pages; a direct route bypasses it.
 
 Do not point `/api` at the frontend without that proxy — nginx `try_files` returns **405** on POST (login). Do not also strip `/api` in Traefik if the domain already goes to the frontend; stripping twice would break routing.
 

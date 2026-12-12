@@ -29,6 +29,20 @@ describe('VideosService Drive streaming', () => {
     expect(mockedAxios.delete).not.toHaveBeenCalled();
   });
 
+  it('authenticates against Dufs when deleting a stored video', async () => {
+    process.env.DUFS_USER = 'signbank';
+    process.env.DUFS_PASSWORD = 'secret';
+    mockedAxios.delete.mockResolvedValue({});
+
+    await service.deleteVideo('gloss-videos/a.mp4');
+
+    expect(mockedAxios.delete).toHaveBeenCalledWith(expect.stringContaining('/gloss-videos/a.mp4'), {
+      auth: { username: 'signbank', password: 'secret' },
+    });
+    delete process.env.DUFS_USER;
+    delete process.env.DUFS_PASSWORD;
+  });
+
   it('rejects invalid Drive file ids', async () => {
     await expect(
       service.streamDriveVideo(
