@@ -20,6 +20,7 @@ describe('GlossAccessService', () => {
       signVideo: { findUnique: jest.fn() },
       compoundPart: { findFirst: jest.fn() },
       video: { findMany: jest.fn().mockResolvedValue([]) },
+      glossData: { findUnique: jest.fn() },
     };
     prisma.example.findMany = jest.fn().mockResolvedValue([]);
     prisma.definition.findMany = jest.fn().mockResolvedValue([]);
@@ -136,6 +137,32 @@ describe('GlossAccessService', () => {
       prisma.signVideo.findUnique.mockResolvedValue({ glossDataId: 'g-published' });
       prisma.glossRequest.findUnique.mockResolvedValue(null);
       await expect(service.assertCanDeleteStoredVideo(user, 'gloss-videos/a.mp4')).rejects.toBeInstanceOf(ForbiddenException);
+    });
+  });
+
+  describe('assertCanViewGlossData', () => {
+    it('shows admins every gloss', async () => {
+      await expect(service.assertCanViewGlossData(admin, 'g1')).resolves.toBeUndefined();
+      expect(prisma.glossData.findUnique).not.toHaveBeenCalled();
+    });
+
+    it('shows users published glosses', async () => {
+      prisma.glossData.findUnique.mockResolvedValue({ dictionaryEntry: { status: 'PUBLISHED' }, glossRequest: null });
+      await expect(service.assertCanViewGlossData(user, 'g1')).resolves.toBeUndefined();
+    });
+
+    it('shows users the glosses of their own requests', async () => {
+      prisma.glossData.findUnique.mockResolvedValue({ dictionaryEntry: null, glossRequest: { creatorId: user.id } });
+      await expect(service.assertCanViewGlossData(user, 'g1')).resolves.toBeUndefined();
+    });
+
+    it.each([
+      ['an archived gloss', { dictionaryEntry: { status: 'ARCHIVED' }, glossRequest: null }],
+      ["another user's draft", { dictionaryEntry: null, glossRequest: { creatorId: 'someone-else' } }],
+      ['a missing gloss', null],
+    ])('hides %s with a 404', async (_label, gloss) => {
+      prisma.glossData.findUnique.mockResolvedValue(gloss);
+      await expect(service.assertCanViewGlossData(user, 'g1')).rejects.toBeInstanceOf(NotFoundException);
     });
   });
 });

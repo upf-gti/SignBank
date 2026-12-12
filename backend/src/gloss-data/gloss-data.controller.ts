@@ -1,5 +1,7 @@
 import { Controller, Get, Post, Put, Body, Patch, Param, Delete } from '@nestjs/common';
 import { GlossDataService } from './gloss-data.service';
+import { GetUser } from '../auth/decorator/get-user.decorator';
+import { GlossAccessService, GlossEditor } from '../gloss-access/gloss-access.service';
 import { Roles } from '../auth/decorator/roles.decorator';
 import { Role, Language } from '@prisma/client';
 import { UpdateDefinitionDto, UpdateDefinitionTranslationDto } from './dto/update-definition.dto';
@@ -7,10 +9,14 @@ import { UpdateCompoundDto } from './dto/update-compound.dto';
 
 @Controller('gloss-data')
 export class GlossDataController {
-  constructor(private readonly glossDataService: GlossDataService) {}
+  constructor(
+    private readonly glossDataService: GlossDataService,
+    private readonly glossAccess: GlossAccessService,
+  ) {}
 
   @Get(':id')
-  async getGlossData(@Param('id') id: string) {
+  async getGlossData(@GetUser() user: GlossEditor, @Param('id') id: string) {
+    await this.glossAccess.assertCanViewGlossData(user, id);
     return this.glossDataService.getGlossData(id);
   }
 
