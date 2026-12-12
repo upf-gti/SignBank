@@ -3,10 +3,11 @@ import { EventEmitter2 } from '@nestjs/event-emitter';
 import { PrismaService } from '../prisma/prisma.service';
 import { CreateGlossRequestDto } from './dto/create-gloss-request.dto';
 import { DeclineGlossRequestDto } from './dto/decline-gloss-request.dto';
-import { GlossStatus, RequestStatus } from '@prisma/client';
+import { GlossStatus, RequestStatus, Role } from '@prisma/client';
 import { validateGlossRequest } from '../utils/gloss-validation';
 import { GLOSS_SEARCH_SYNC_EVENT } from '../typesense/types/gloss-index.type';
 import { flattenPhonologyInTree, videoDataPhonologyInclude } from '../phonology-values/phonology-video-data';
+import { publicUserSelect } from '../users/public-user.select';
 
 const requestedGlossDataInclude = {
   definitions: {
@@ -55,7 +56,7 @@ export class GlossRequestsService {
   async getAllPendingRequests() {
     return this.prisma.glossRequest.findMany({
       where: { status: RequestStatus.WAITING_FOR_APPROVAL },
-      include: { creator: true, requestedGlossData: true },
+      include: { creator: { select: publicUserSelect }, requestedGlossData: true },
     });
   }
 
@@ -64,13 +65,13 @@ export class GlossRequestsService {
       where: { creatorId: userId },
       include: {
         creator: {
-          select: { id: true, username: true, email: true, name: true, lastName: true },
+          select: publicUserSelect,
         },
         acceptedBy: {
-          select: { id: true, username: true, name: true, lastName: true },
+          select: publicUserSelect,
         },
         deniedBy: {
-          select: { id: true, username: true, name: true, lastName: true },
+          select: publicUserSelect,
         },
         requestedGlossData: {
           include: {
@@ -84,16 +85,20 @@ export class GlossRequestsService {
     });
   }
 
-  async getGlossRequest(id: string) {
+  async getGlossRequest(id: string, viewer: { id: string; role: Role }) {
     const request = await this.prisma.glossRequest.findUnique({
       where: { id },
       include: {
-        creator: true,
-        acceptedBy: true,
-        deniedBy: true,
+        creator: { select: publicUserSelect },
+        acceptedBy: { select: publicUserSelect },
+        deniedBy: { select: publicUserSelect },
         requestedGlossData: { include: requestedGlossDataInclude },
       },
     });
+    // 404 rather than 403 so request ids of other users cannot be probed.
+    if (!request || (viewer.role !== Role.ADMIN && request.creatorId !== viewer.id)) {
+      throw new NotFoundException('Gloss request not found');
+    }
     return flattenPhonologyInTree(request);
   }
 
@@ -111,7 +116,7 @@ export class GlossRequestsService {
         requestedGlossDataId: glossData.id,
         status: RequestStatus.NOT_COMPLETED,
       },
-      include: { creator: true, requestedGlossData: true },
+      include: { creator: { select: publicUserSelect }, requestedGlossData: true },
     });
   }
 
@@ -153,8 +158,8 @@ export class GlossRequestsService {
         denyReason: declineGlossRequestDto.denyReason,
       },
       include: {
-        creator: { select: { id: true, username: true, email: true } },
-        deniedBy: { select: { id: true, username: true } },
+        creator: { select: publicUserSelect },
+        deniedBy: { select: publicUserSelect },
         requestedGlossData: {
           include: {
             glossVideos: true,
@@ -199,7 +204,7 @@ export class GlossRequestsService {
         where: { id },
         data: { status: RequestStatus.WAITING_FOR_APPROVAL },
         include: {
-          creator: { select: { id: true, username: true, email: true } },
+          creator: { select: publicUserSelect },
           requestedGlossData: { include: requestedGlossDataInclude },
         },
       }),

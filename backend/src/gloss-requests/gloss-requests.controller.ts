@@ -24,8 +24,8 @@ export class GlossRequestsController {
   }
 
   @Get(':id')
-  async getGlossRequest(@Param('id') id: string) {
-    return this.glossRequestsService.getGlossRequest(id);
+  async getGlossRequest(@Request() req, @Param('id') id: string) {
+    return this.glossRequestsService.getGlossRequest(id, req.user);
   }
 
   @Post()
