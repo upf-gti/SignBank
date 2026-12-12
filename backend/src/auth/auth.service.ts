@@ -1,10 +1,9 @@
 // src/auth/auth.service.ts
-import { Injectable, UnauthorizedException, ConflictException } from '@nestjs/common';
+import { Injectable, UnauthorizedException } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import * as argon2 from 'argon2';
 import { randomBytes } from 'crypto';
 import { UserRepository } from '../repositories/user.repository';
-import { User, Role } from '@prisma/client'; // Use Prisma's generated types
 
 @Injectable()
 export class AuthService {
@@ -56,27 +55,6 @@ export class AuthService {
         role: user.role
       }
     };
-  }
-
-  async register(userData: { username: string; email: string; password: string; role?: Role; name?: string; lastName?: string }) {
-    if (await this.users.findByUsername(userData.username)) {
-      throw new ConflictException('Username already exists');
-    }
-    if (await this.users.findByEmail(userData.email)) {
-      throw new ConflictException('Email already exists');
-    }
-    const hashedPassword = await argon2.hash(userData.password);
-    const user = await this.users.create({
-      username: userData.username,
-      email: userData.email,
-      password: hashedPassword,
-      role: userData.role || Role.USER,
-      name: userData.name,
-      lastName: userData.lastName,
-      createdAt: new Date()
-    });
-    const { password: _, ...userWithoutPassword } = user;
-    return userWithoutPassword;
   }
 
   async getProfile(userId: string) {

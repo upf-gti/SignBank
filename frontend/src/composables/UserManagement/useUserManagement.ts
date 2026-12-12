@@ -5,6 +5,7 @@ import useUserStore from 'src/stores/user.store';
 import type { User } from 'src/types/models';
 import { Role } from 'src/types/models';
 import translate from 'src/utils/translate';
+import { apiErrorMessage } from 'src/utils/apiError';
 
 export function useUserManagement() {
   const $q = useQuasar();
@@ -83,7 +84,7 @@ export function useUserManagement() {
   }) {
     try {
       creating.value = true;
-      await api.auth.register(userData);
+      await api.users.create(userData);
       $q.notify({
         type: 'positive',
         message: translate('userCreated')
@@ -93,7 +94,7 @@ export function useUserManagement() {
     } catch (error) {
       $q.notify({
         type: 'negative',
-        message: error instanceof Error ? error.message : translate('errorCreatingUser')
+        message: apiErrorMessage(error, translate('errorCreatingUser'))
       });
       return false;
     } finally {

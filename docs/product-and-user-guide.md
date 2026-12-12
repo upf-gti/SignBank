@@ -29,7 +29,7 @@ The product assumes **three kinds of people** (enforced in the backend; reflecte
 
 - **Search** for glosses from the home/search page: text query plus category and phonology-style filters where available.
 - **Open a gloss** from results to see full detail: senses, definitions, example sentences, translations, sign videos, related entries, minimal pairs, etc.
-- **Optionally register and log in** if they want to contribute (registration/login is available from the header; exact policy may depend on how your deployment uses registration).
+- **Ask an administrator for an account** if they want to contribute. There is no self-registration: admins create accounts in User Management.
 
 Visitors **do not** see menu entries for “create entry”, request confirmation, or user management.
 
