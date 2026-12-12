@@ -85,7 +85,9 @@ Copy `.env.example` → `.env` and set:
 | `BASE_URL` | Yes | Hostname only, e.g. `test.signbank.example.com` |
 | `POSTGRES_USER` / `POSTGRES_PASSWORD` / `POSTGRES_DB` | Yes | Strong password in prod |
 | `DATABASE_URL` / `DATABASE_URL_DOCKER` | Yes | Docker URL uses service name `postgres` |
-| `JWT_SECRET` | Yes | Min 32 chars; **required in production** |
+| `JWT_SECRET` | Yes | Min 32 chars; the backend refuses to start without it in every environment |
+| `JWT_EXPIRATION` | No | Access token lifetime, default `15m` |
+| `REFRESH_TOKEN_TTL_DAYS` | No | Refresh token (session) lifetime, default `30` |
 | `TYPESENSE_API_KEY` | Yes | Random string |
 | `TYPESENSE_HOST` | Yes | `typesense` in Docker network |
 | `TYPESENSE_PORT` | Yes | `8108` |
