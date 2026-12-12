@@ -3,7 +3,7 @@ import { EventEmitter2 } from '@nestjs/event-emitter';
 import { PrismaService } from '../prisma/prisma.service';
 import { CreateGlossRequestDto } from './dto/create-gloss-request.dto';
 import { DeclineGlossRequestDto } from './dto/decline-gloss-request.dto';
-import { GlossStatus, RequestStatus } from '@prisma/client';
+import { GlossStatus, RequestStatus, Role } from '@prisma/client';
 import { validateGlossRequest } from '../utils/gloss-validation';
 import { GLOSS_SEARCH_SYNC_EVENT } from '../typesense/types/gloss-index.type';
 import { flattenPhonologyInTree, videoDataPhonologyInclude } from '../phonology-values/phonology-video-data';
@@ -85,7 +85,7 @@ export class GlossRequestsService {
     });
   }
 
-  async getGlossRequest(id: string) {
+  async getGlossRequest(id: string, viewer: { id: string; role: Role }) {
     const request = await this.prisma.glossRequest.findUnique({
       where: { id },
       include: {
@@ -95,6 +95,10 @@ export class GlossRequestsService {
         requestedGlossData: { include: requestedGlossDataInclude },
       },
     });
+    // 404 rather than 403 so request ids of other users cannot be probed.
+    if (!request || (viewer.role !== Role.ADMIN && request.creatorId !== viewer.id)) {
+      throw new NotFoundException('Gloss request not found');
+    }
     return flattenPhonologyInTree(request);
   }
 
