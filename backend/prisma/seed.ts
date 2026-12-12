@@ -1,12 +1,24 @@
 import { PrismaClient, Role, Language, LexicalCategory, GlossStatus, RelationType } from '@prisma/client';
 import * as argon2 from 'argon2';
+import { randomBytes } from 'crypto';
 import { seedCompoundBessonsExample } from './seed/compound-bessons-1d';
 import { ensurePhonologyCatalog } from '../src/phonology-values/phonology-catalog.seed';
 import { videoDataFromCodes } from '../src/phonology-values/phonology-video-data';
+import { seedSkipReason, usesKnownSeedPasswords } from '../src/config/seed-guard';
 
 const prisma = new PrismaClient();
 
 async function main() {
+  const skipReason = seedSkipReason({
+    nodeEnv: process.env.NODE_ENV,
+    allowDestructiveSeed: process.env.ALLOW_DESTRUCTIVE_SEED,
+    existingUsers: await prisma.user.count(),
+  });
+  if (skipReason) {
+    console.log(`Seed skipped: ${skipReason}`);
+    return;
+  }
+
   await ensurePhonologyCatalog(prisma);
 
   await prisma.$transaction([
@@ -27,9 +39,12 @@ async function main() {
   ]);
 
   // Create 10 admin users
+  const knownPasswords = usesKnownSeedPasswords(process.env.NODE_ENV);
   const adminUsers = [];
+  const adminPasswords = new Map<string, string>();
   for (let i = 1; i <= 10; i++) {
-    const password = await argon2.hash(`admin${i}123`);
+    const plainPassword = knownPasswords ? `admin${i}123` : randomBytes(12).toString('base64url');
+    const password = await argon2.hash(plainPassword);
     const admin = await prisma.user.create({
       data: {
         email: `admin${i}@signbank.com`,
@@ -41,11 +56,12 @@ async function main() {
       },
     });
     adminUsers.push(admin);
+    adminPasswords.set(admin.id, plainPassword);
   }
 
   console.log('Created admin users:');
   adminUsers.forEach(admin => {
-    console.log(`Username: ${admin.username} | Email: ${admin.email} | Password: admin${admin.username.slice(5)}123`);
+    console.log(`Username: ${admin.username} | Email: ${admin.email} | Password: ${adminPasswords.get(admin.id)}`);
   });
 
   // Create COLL gloss data (3 homonym definitions, no gloss-level translations)
