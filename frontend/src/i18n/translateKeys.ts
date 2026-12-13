@@ -768,6 +768,7 @@ interface TranslateKeys extends PhonologyTranslateKeys {
   sendRequest: string;
   requestSubmittedSuccessfully: string;
   requestAcceptedSuccessfully: string;
+  glossNameAlreadyPublished: string;
   requestDeclinedSuccessfully: string;
   NOT_COMPLETED: string;
   WAITING_FOR_APPROVAL: string;

@@ -93,6 +93,7 @@ import useUserStore from 'src/stores/user.store';
 import { useRouter, useRoute } from 'vue-router';
 import translate from 'src/utils/translate';
 import { useQuasar } from 'quasar';
+import { apiErrorMessage, isConflictError } from 'src/utils/apiError';
 
 const router = useRouter();
 const route = useRoute();
@@ -131,6 +132,7 @@ const fetchGlossRequest = async () => {
     const requestId = route.params.id as string;
     const response = await api.glossRequests.get(requestId);
     glossRequest.value = response.data as GlossRequest;
+    samePublishedGlossCount.value = (response.data as { samePublishedGlossCount?: number }).samePublishedGlossCount ?? 0;
     glossData.value = response.data.requestedGlossData;
   } catch (err) {
     console.error('Error fetching gloss request:', err);
@@ -140,9 +142,37 @@ const fetchGlossRequest = async () => {
   }
 };
 
-const acceptRequest = async () => {
-  if (!isPendingReview.value) return;
+const samePublishedGlossCount = ref(0);
 
+const acceptRequest = () => {
+  if (!isPendingReview.value) return;
+  if (samePublishedGlossCount.value === 0) {
+    void doAcceptRequest();
+    return;
+  }
+
+  $q.dialog({
+    title: translate('accept'),
+    message: translate('glossNameAlreadyPublished', { count: samePublishedGlossCount.value }),
+    cancel: true,
+    persistent: true
+  }).onOk(() => {
+    void doAcceptRequest();
+  });
+};
+
+// A 409 means someone else reviewed it meanwhile; reload so the page shows the real status.
+const handleReviewError = async (err: unknown, fallback: string) => {
+  $q.notify({
+    type: 'negative',
+    message: apiErrorMessage(err, translate(fallback))
+  });
+  if (isConflictError(err)) {
+    await fetchGlossRequest();
+  }
+};
+
+const doAcceptRequest = async () => {
   try {
     loading.value = true;
     const requestId = route.params.id as string;
@@ -157,11 +187,7 @@ const acceptRequest = async () => {
       console.error(err);
     });
   } catch (err) {
-    console.error('Error accepting request:', err);
-    $q.notify({
-      type: 'negative',
-      message: translate('errors.failedToAcceptRequest')
-    });
+    await handleReviewError(err, 'errors.failedToAcceptRequest');
   } finally {
     loading.value = false;
   }
@@ -202,11 +228,7 @@ const declineRequest = () => {
         console.error(err);
       });
     } catch (err) {
-      console.error('Error declining request:', err);
-      $q.notify({
-        type: 'negative',
-        message: translate('errors.failedToDeclineRequest')
-      });
+      await handleReviewError(err, 'errors.failedToDeclineRequest');
     } finally {
       loading.value = false;
     }
