@@ -46,7 +46,11 @@ describe('AuthService', () => {
     const result = await service.refreshTokens('o'.repeat(80));
 
     expect(sessions.rotate).toHaveBeenCalledWith('o'.repeat(80));
-    expect(result).toEqual({ access_token: 'access', refresh_token: 'n'.repeat(80) });
+    expect(result).toEqual({
+      access_token: 'access',
+      refresh_token: 'n'.repeat(80),
+      user: { id: 'u1', username: 'u1', email: 'u1@example.com', role: 'USER' },
+    });
   });
 
   it('refresh rejects malformed tokens without touching sessions', async () => {
@@ -54,13 +58,13 @@ describe('AuthService', () => {
     expect(sessions.rotate).not.toHaveBeenCalled();
   });
 
-  it('logout ends only the given session, or every session without one', async () => {
-    await service.logout('u1', 'r'.repeat(80));
+  it('logout ends only the session of the given refresh token', async () => {
+    await service.logout('r'.repeat(80));
     expect(sessions.revoke).toHaveBeenCalledWith('r'.repeat(80));
     expect(sessions.revokeAll).not.toHaveBeenCalled();
 
-    await service.logout('u1');
-    expect(sessions.revokeAll).toHaveBeenCalledWith('u1');
+    await service.logout(undefined);
+    expect(sessions.revoke).toHaveBeenCalledTimes(1);
   });
 
   it('locks an account after repeated failed logins', async () => {

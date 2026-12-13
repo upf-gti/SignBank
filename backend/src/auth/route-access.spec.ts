@@ -31,9 +31,10 @@ describe('route access', () => {
     expect(guards).toEqual([JwtGuard, RolesGuard]);
   });
 
-  it('only exposes login, token refresh and the Drive video proxy without a token', () => {
+  it('only exposes login, token refresh, logout and the Drive video proxy without a token', () => {
     expect(publicRoutes().sort()).toEqual([
       'AuthController.login',
+      'AuthController.logout',
       'AuthController.refreshTokens',
       'VideosController.streamDriveVideo',
     ]);

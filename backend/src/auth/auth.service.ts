@@ -59,12 +59,7 @@ export class AuthService {
     return {
       access_token: this.signAccessToken(user),
       refresh_token: await this.sessions.create(user.id),
-      user: {
-        id: user.id,
-        username: user.username,
-        email: user.email,
-        role: user.role,
-      },
+      user: this.publicUser(user),
     };
   }
 
@@ -89,17 +84,19 @@ export class AuthService {
     return {
       access_token: this.signAccessToken(user),
       refresh_token: token,
+      user: this.publicUser(user),
     };
   }
 
-  /** Ends the given session, or every session of the user when no token is sent. */
-  async logout(userId: string, refreshToken?: string) {
+  async logout(refreshToken?: string) {
     if (refreshToken) {
       await this.sessions.revoke(refreshToken);
-    } else {
-      await this.sessions.revokeAll(userId);
     }
     return { message: 'Logged out successfully' };
+  }
+
+  private publicUser(user: User) {
+    return { id: user.id, username: user.username, email: user.email, role: user.role };
   }
 
   private signAccessToken(user: User): string {

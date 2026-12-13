@@ -12,23 +12,13 @@ export function useAuthentication() {
   const isAuthenticated = computed(() => userStore.isLoggedIn)
   const isAdmin = computed(() => userStore.isAdmin)
 
-  async function verifyAuth() {
-    if (!userStore.isLoggedIn) return false;
-    
+  // Uses the HttpOnly refresh cookie, if any, to start a session on page load.
+  async function restoreSession() {
     try {
-      const { data } = await api.auth.verify()
+      const { data } = await api.auth.refresh()
+      userStore.setSession(data)
       return true
-    } catch (err: any) {
-      if (err.response?.status === 401) {
-        try {
-          await refreshToken()
-          return true
-        } catch {
-          logout()
-          return false
-        }
-      }
-      logout()
+    } catch {
       return false
     }
   }
@@ -38,10 +28,10 @@ export function useAuthentication() {
       isLoading.value = true
       error.value = null
       const { data } = await api.auth.login({ email, password })
-      if (!data?.access_token || !data?.refresh_token || !data?.user) {
+      if (!data?.access_token || !data?.user) {
         throw new Error('Invalid credentials')
       }
-      userStore.setUserData(data)
+      userStore.setSession(data)
       return data
     } catch (err: any) {
       error.value = err.response?.data?.message || 'Login failed'
@@ -66,8 +56,8 @@ export function useAuthentication() {
 
     try {
       isRefreshing.value = true
-      const { data } = await api.auth.refresh({ refresh_token: userStore.refresh_token })
-      userStore.setTokens(data)
+      const { data } = await api.auth.refresh()
+      userStore.setSession(data)
       return data
     } catch (err: any) {
       error.value = err.response?.data?.message || 'Token refresh failed'
@@ -79,6 +69,8 @@ export function useAuthentication() {
   }
 
   function logout() {
+    // Ends the server session and clears the refresh cookie; the local state is cleared regardless.
+    void api.auth.logout().catch(() => undefined)
     userStore.logout()
     router.push('/')
   }
@@ -87,7 +79,7 @@ export function useAuthentication() {
     login,
     logout,
     refreshToken,
-    verifyAuth,
+    restoreSession,
     isLoading,
     error,
     isAuthenticated,

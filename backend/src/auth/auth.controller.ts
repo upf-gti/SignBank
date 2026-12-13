@@ -4,14 +4,18 @@ import {
   Controller,
   Post,
   Get,
+  Req,
+  Res,
   UnauthorizedException,
   UseGuards,
 } from '@nestjs/common';
 import { Throttle, ThrottlerGuard } from '@nestjs/throttler';
+import type { Request, Response } from 'express';
 import { AuthService } from './auth.service';
 import { GetUser } from './decorator/get-user.decorator';
 import { Public } from './decorator/public.decorator';
 import { LoginDto } from './dto/login.dto';
+import { clearRefreshCookie, readRefreshCookie, setRefreshCookie } from './refresh-cookie';
 
 @Controller('auth')
 export class AuthController {
@@ -20,7 +24,7 @@ export class AuthController {
   @Public()
   @UseGuards(ThrottlerGuard)
   @Post('login')
-  async login(@Body() loginDto: LoginDto) {
+  async login(@Body() loginDto: LoginDto, @Res({ passthrough: true }) res: Response) {
     const user = await this.authService.validateUser(
       loginDto.email,
       loginDto.password,
@@ -30,7 +34,9 @@ export class AuthController {
       throw new UnauthorizedException('Invalid credentials');
     }
 
-    return this.authService.login(user);
+    const { refresh_token, ...body } = await this.authService.login(user);
+    setRefreshCookie(res, refresh_token);
+    return body;
   }
 
   @Public()
@@ -38,13 +44,24 @@ export class AuthController {
   // Many users can share one public IP, and each refreshes every few minutes.
   @Throttle({ auth: { limit: 60, ttl: 60_000 } })
   @Post('refresh')
-  async refreshTokens(@Body() body: { refresh_token: string }) {
-    return this.authService.refreshTokens(body.refresh_token);
+  async refreshTokens(@Req() req: Request, @Res({ passthrough: true }) res: Response) {
+    try {
+      const { refresh_token, ...body } = await this.authService.refreshTokens(readRefreshCookie(req) ?? '');
+      setRefreshCookie(res, refresh_token);
+      return body;
+    } catch (error) {
+      clearRefreshCookie(res);
+      throw error;
+    }
   }
 
+  // Public so a user whose access token already expired can still end the session.
+  @Public()
   @Post('logout')
-  async logout(@GetUser('id') userId: string, @Body() body: { refresh_token?: string }) {
-    return this.authService.logout(userId, body?.refresh_token);
+  async logout(@Req() req: Request, @Res({ passthrough: true }) res: Response) {
+    const result = await this.authService.logout(readRefreshCookie(req));
+    clearRefreshCookie(res);
+    return result;
   }
 
   @Get('profile')
