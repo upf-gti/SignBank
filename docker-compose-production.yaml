@@ -9,7 +9,7 @@ services:
       dockerfile: Dockerfile.prod
     container_name: backend-prod
     environment:
-      - PORT=443
+      - PORT=3000
       - DATABASE_URL=postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-signbank_prod}?schema=public
       - TYPESENSE_API_KEY=${TYPESENSE_API_KEY}
       - TYPESENSE_HOST=typesense
