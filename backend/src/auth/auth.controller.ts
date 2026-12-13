@@ -4,6 +4,7 @@ import {
   Controller,
   Post,
   Get,
+  HttpCode,
   Req,
   Res,
   UnauthorizedException,
@@ -16,6 +17,7 @@ import { GetUser } from './decorator/get-user.decorator';
 import { Public } from './decorator/public.decorator';
 import { LoginDto } from './dto/login.dto';
 import { clearRefreshCookie, readRefreshCookie, setRefreshCookie } from './refresh-cookie';
+import { clearMediaCookie, readMediaCookie, setMediaCookie } from './media-cookie';
 
 @Controller('auth')
 export class AuthController {
@@ -34,8 +36,9 @@ export class AuthController {
       throw new UnauthorizedException('Invalid credentials');
     }
 
-    const { refresh_token, ...body } = await this.authService.login(user);
+    const { refresh_token, media_token, ...body } = await this.authService.login(user);
     setRefreshCookie(res, refresh_token);
+    setMediaCookie(res, media_token);
     return body;
   }
 
@@ -46,11 +49,13 @@ export class AuthController {
   @Post('refresh')
   async refreshTokens(@Req() req: Request, @Res({ passthrough: true }) res: Response) {
     try {
-      const { refresh_token, ...body } = await this.authService.refreshTokens(readRefreshCookie(req) ?? '');
+      const { refresh_token, media_token, ...body } = await this.authService.refreshTokens(readRefreshCookie(req) ?? '');
       setRefreshCookie(res, refresh_token);
+      setMediaCookie(res, media_token);
       return body;
     } catch (error) {
       clearRefreshCookie(res);
+      clearMediaCookie(res);
       throw error;
     }
   }
@@ -61,7 +66,18 @@ export class AuthController {
   async logout(@Req() req: Request, @Res({ passthrough: true }) res: Response) {
     const result = await this.authService.logout(readRefreshCookie(req));
     clearRefreshCookie(res);
+    clearMediaCookie(res);
     return result;
+  }
+
+  // Called by nginx auth_request before serving /lscassets files.
+  @Public()
+  @Get('media')
+  @HttpCode(204)
+  async checkMediaAccess(@Req() req: Request) {
+    if (!(await this.authService.isValidMediaToken(readMediaCookie(req)))) {
+      throw new UnauthorizedException('Login required');
+    }
   }
 
   @Get('profile')

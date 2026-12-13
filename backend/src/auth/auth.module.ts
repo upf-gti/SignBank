@@ -10,6 +10,7 @@ import { PrismaModule } from '../prisma/prisma.module';
 import { UserRepository } from '../repositories/user.repository';
 import { ThrottlerModule } from '@nestjs/throttler';
 import { SessionsService } from './sessions.service';
+import { MediaCookieGuard } from './guard/media-cookie.guard';
 import { LoginAttemptsService } from './login-attempts.service';
 import { accessTokenTtl, jwtSecret } from './auth.config';
 
@@ -28,8 +29,8 @@ import { accessTokenTtl, jwtSecret } from './auth.config';
     ThrottlerModule.forRoot([{ name: 'auth', ttl: 60_000, limit: 10 }]),
     PrismaModule,
   ],
-  providers: [AuthService, JwtStrategy, JwtGuard, UserRepository, SessionsService, LoginAttemptsService],
+  providers: [AuthService, JwtStrategy, JwtGuard, UserRepository, SessionsService, LoginAttemptsService, MediaCookieGuard],
   controllers: [AuthController],
-  exports: [JwtGuard, JwtStrategy, PassportModule, JwtModule, SessionsService],
+  exports: [JwtGuard, JwtStrategy, PassportModule, JwtModule, SessionsService, AuthService, MediaCookieGuard],
 })
 export class AuthModule {}

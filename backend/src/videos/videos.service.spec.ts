@@ -7,6 +7,11 @@ import { VideosService } from './videos.service';
 
 jest.mock('axios');
 const mockedAxios = axios as jest.Mocked<typeof axios>;
+const prisma = {
+  video: { count: jest.fn() },
+  example: { count: jest.fn() },
+  definition: { count: jest.fn() },
+};
 
 describe('VideosService Drive streaming', () => {
   const originalApiKey = process.env.GOOGLE_DRIVE_API_KEY;
@@ -16,7 +21,7 @@ describe('VideosService Drive streaming', () => {
     jest.resetAllMocks();
     mockedAxios.isAxiosError = axios.isAxiosError as typeof mockedAxios.isAxiosError;
     process.env.GOOGLE_DRIVE_API_KEY = 'test-key';
-    service = new VideosService();
+    service = new VideosService(prisma as any);
   });
 
   afterAll(() => {
@@ -58,7 +63,7 @@ describe('VideosService Drive streaming', () => {
 
   it('fails closed when the API key is missing', async () => {
     delete process.env.GOOGLE_DRIVE_API_KEY;
-    service = new VideosService();
+    service = new VideosService(prisma as any);
 
     try {
       await service.streamDriveVideo(
@@ -71,6 +76,26 @@ describe('VideosService Drive streaming', () => {
       expect(error).toBeInstanceOf(HttpException);
       expect((error as HttpException).getStatus()).toBe(503);
     }
+  });
+
+  describe('isKnownDriveFile', () => {
+    it('accepts ids referenced by stored videos and caches the answer', async () => {
+      prisma.video.count.mockResolvedValue(1);
+      prisma.example.count.mockResolvedValue(0);
+      prisma.definition.count.mockResolvedValue(0);
+
+      expect(await service.isKnownDriveFile('1f8YqJU_Lne5Az0o8gyAR1CAPKE3CbA8x')).toBe(true);
+      expect(await service.isKnownDriveFile('1f8YqJU_Lne5Az0o8gyAR1CAPKE3CbA8x')).toBe(true);
+      expect(prisma.video.count).toHaveBeenCalledTimes(1);
+    });
+
+    it('rejects ids nothing in SignBank references', async () => {
+      prisma.video.count.mockResolvedValue(0);
+      prisma.example.count.mockResolvedValue(0);
+      prisma.definition.count.mockResolvedValue(0);
+
+      expect(await service.isKnownDriveFile('someoneElsesPublicFile1')).toBe(false);
+    });
   });
 
   describe('uploadVideo', () => {
