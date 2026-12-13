@@ -1,12 +1,9 @@
 node_modules
-npm - debug.log
-build
 dist
-    .env
-    .env.local
-    .env.development.local
-    .env.test.local
-    .env.production.local
-    .git
-    .gitignore
-    .dockerignore
+build
+npm-debug.log
+.env
+.env.*
+.git
+.gitignore
+.dockerignore

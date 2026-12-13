@@ -5,7 +5,12 @@ FileServer
 typesense/typesense_data
 nginx/certs
 
-# Lock files
+# npm is the package manager; only backend/ and frontend/ lockfiles are committed
+/package-lock.json
 pnpm-lock.yaml
 **/yarn.lock
-**/package-lock.json
+
+# Local files
+.DS_Store
+*.session.sql
+backend/schema.env
