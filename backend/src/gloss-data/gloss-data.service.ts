@@ -421,6 +421,7 @@ export class GlossDataService {
       where: { id },
     });
 
+    this.notifySearchIndex(translation.glossDataId);
     return this.getGlossData(translation.glossDataId);
   }
 
@@ -617,6 +618,7 @@ export class GlossDataService {
       },
     });
 
+    this.notifySearchIndex(glossDataId);
     return this.getGlossData(glossDataId);
   }
 
@@ -638,6 +640,7 @@ export class GlossDataService {
       },
     });
 
+    this.notifySearchIndex(translation.glossDataId);
     return this.getGlossData(translation.glossDataId);
   }
 
