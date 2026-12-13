@@ -6,6 +6,7 @@ import { basename } from 'path';
 import { Readable } from 'stream';
 import type { Request, Response } from 'express';
 import { isDriveFileId, isGoogleDriveUrl } from './google-drive.util';
+import { PrismaService } from '../prisma/prisma.service';
 import { isStoredVideoPath, sniffVideoMime, UPLOAD_EXTENSION_BY_MIME, UploadType } from './video-files';
 
 async function readHead(path: string, length: number): Promise<Buffer> {
@@ -40,7 +41,10 @@ export class VideosService {
     return username && password ? { username, password } : undefined;
   }
 
-  constructor() {
+  // Drive ids confirmed to belong to SignBank content, cached for a few minutes.
+  private readonly knownDriveFiles = new Map<string, number>();
+
+  constructor(private readonly prisma: PrismaService) {
     if (!process.env.GOOGLE_DRIVE_API_KEY?.trim()) {
       console.warn(
         'GOOGLE_DRIVE_API_KEY is not set; Google Drive videos will not play',
@@ -102,6 +106,22 @@ export class VideosService {
     }
   }
 
+  // Without this the proxy would stream any public Drive file with our API key.
+  async isKnownDriveFile(fileId: string): Promise<boolean> {
+    const cachedUntil = this.knownDriveFiles.get(fileId);
+    if (cachedUntil && cachedUntil > Date.now()) return true;
+
+    const [videos, examples, definitions] = await Promise.all([
+      this.prisma.video.count({ where: { url: { contains: fileId } } }),
+      this.prisma.example.count({ where: { exampleVideoURL: { contains: fileId } } }),
+      this.prisma.definition.count({ where: { videoDefinitionUrl: { contains: fileId } } }),
+    ]);
+    if (videos + examples + definitions === 0) return false;
+
+    this.knownDriveFiles.set(fileId, Date.now() + 5 * 60 * 1000);
+    return true;
+  }
+
   async streamDriveVideo(
     fileId: string,
     req: Request,
@@ -118,6 +138,10 @@ export class VideosService {
         'GOOGLE_DRIVE_API_KEY is not configured',
         HttpStatus.SERVICE_UNAVAILABLE,
       );
+    }
+
+    if (!(await this.isKnownDriveFile(fileId))) {
+      throw new HttpException('Video not found', HttpStatus.NOT_FOUND);
     }
 
     const driveUrl = new URL(

@@ -1,9 +1,10 @@
-import { BadRequestException, Controller, Post, Delete, UploadedFile, UseInterceptors, Body, Param, Get, Query, Req, Res } from '@nestjs/common';
+import { BadRequestException, UseGuards, Controller, Post, Delete, UploadedFile, UseInterceptors, Body, Param, Get, Query, Req, Res } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { VideosService } from './videos.service';
 import { diskStorage } from 'multer';
 import { join } from 'path';
 import { Public } from '../auth/decorator/public.decorator';
+import { MediaCookieGuard } from '../auth/guard/media-cookie.guard';
 import { GetUser } from '../auth/decorator/get-user.decorator';
 import { GlossAccessService, GlossEditor } from '../gloss-access/gloss-access.service';
 import { isStoredVideoPath, isUploadType, UPLOAD_EXTENSION_BY_MIME } from './video-files';
@@ -20,6 +21,7 @@ export class VideosController {
   ) {}
 
   @Public()
+  @UseGuards(MediaCookieGuard)
   @Get('drive/:fileId')
   async streamDriveVideo(
     @Param('fileId') fileId: string,
