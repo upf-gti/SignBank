@@ -105,7 +105,7 @@ export default defineConfig(() => {
             useFlatConfig: true
           },
           overlay: false,  // Disables the error overlay button
-          // Type and lint checks run in dev only until the existing errors are fixed.
+          // CI runs vue-tsc and eslint; the production build skips them.
           enableBuild: false
         }, { server: false }]
       ]

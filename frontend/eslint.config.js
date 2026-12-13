@@ -90,7 +90,9 @@ export default [
 
       // allow debugger during development only
       'no-debugger': process.env.NODE_ENV === 'production' ? 'error' : 'off',
-      '@typescript-eslint/no-explicit-any': 'off'
+      '@typescript-eslint/no-explicit-any': 'off',
+      // Card components edit fields of the object their parent passes in; only reassigning a prop is an error.
+      'vue/no-mutating-props': ['error', { shallowOnly: true }]
     }
   },
 

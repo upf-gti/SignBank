@@ -131,7 +131,7 @@ const form = ref({
   lastName: '',
   password: '',
   confirmPassword: '',
-  role: Role.USER as Role
+  role: Role.USER
 });
 
 const dialogVisible = computed({

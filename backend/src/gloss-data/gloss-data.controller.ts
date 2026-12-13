@@ -3,7 +3,7 @@ import { GlossDataService } from './gloss-data.service';
 import { GetUser } from '../auth/decorator/get-user.decorator';
 import { GlossAccessService, GlossEditor } from '../gloss-access/gloss-access.service';
 import { Roles } from '../auth/decorator/roles.decorator';
-import { Role, Language } from '@prisma/client';
+import { Role } from '@prisma/client';
 import { UpdateDefinitionDto, UpdateDefinitionTranslationDto } from './dto/update-definition.dto';
 import { UpdateCompoundDto } from './dto/update-compound.dto';
 import {

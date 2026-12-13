@@ -155,7 +155,7 @@ async function handleCreateUser(userData: {
 
 // Lifecycle
 onMounted(() => {
-  loadUsers();
+  void loadUsers();
 });
 </script>
 <style lang="sass">

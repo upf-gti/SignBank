@@ -103,7 +103,7 @@ const handleFileSelect = (file: File | null) => {
     return;
   }
 
-  const validation = validateVideoFile(file, translate);
+  const validation = validateVideoFile(file);
   if (!validation.isValid) {
     errorMessage.value = validation.error || translate('errors.invalidVideoFile');
     selectedFile.value = null;

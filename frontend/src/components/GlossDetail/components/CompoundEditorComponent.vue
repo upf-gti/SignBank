@@ -425,6 +425,7 @@ function movePartInDraft(index: number, delta: number) {
   if (target < 0 || target >= reorderDraft.value.length) return;
   const copy = [...reorderDraft.value];
   const [item] = copy.splice(index, 1);
+  if (!item) return;
   copy.splice(target, 0, item);
   reorderDraft.value = copy;
 }

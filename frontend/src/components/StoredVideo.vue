@@ -11,7 +11,7 @@
     <iframe
       v-if="showDrivePreview"
       class="stored-video__media stored-video__iframe"
-      :src="drivePreviewUrl"
+      :src="drivePreviewUrl ?? undefined"
       :title="title"
       allow="autoplay; encrypted-media; fullscreen"
       allowfullscreen

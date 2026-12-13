@@ -140,7 +140,7 @@ const fetchGlossRequest = async () => {
   try {
     const requestId = route.params.id as string;
     const response = await api.glossRequests.get(requestId);
-    glossRequest.value = response.data as GlossRequest;
+    glossRequest.value = response.data as unknown as GlossRequest;
     samePublishedGlossCount.value = (response.data as { samePublishedGlossCount?: number }).samePublishedGlossCount ?? 0;
     glossData.value = response.data.requestedGlossData;
   } catch (err) {
@@ -214,34 +214,38 @@ const declineRequest = () => {
     },
     cancel: true,
     persistent: true
-  }).onOk(async (reason: string) => {
-    if (!reason.trim()) {
-      $q.notify({
-        type: 'negative',
-        message: translate('declineReasonRequired')
-      });
-      return;
-    }
-
-    try {
-      loading.value = true;
-      const requestId = route.params.id as string;
-      await api.glossRequests.decline(requestId, { denyReason: reason });
-
-      $q.notify({
-        type: 'positive',
-        message: translate('requestDeclinedSuccessfully')
-      });
-
-      router.push('/confirm-requests').catch((err) => {
-        console.error(err);
-      });
-    } catch (err) {
-      await handleReviewError(err, 'errors.failedToDeclineRequest');
-    } finally {
-      loading.value = false;
-    }
+  }).onOk((reason: string) => {
+    void submitDecline(reason);
   });
+};
+
+const submitDecline = async (reason: string) => {
+  if (!reason.trim()) {
+    $q.notify({
+      type: 'negative',
+      message: translate('declineReasonRequired')
+    });
+    return;
+  }
+
+  try {
+    loading.value = true;
+    const requestId = route.params.id as string;
+    await api.glossRequests.decline(requestId, { denyReason: reason });
+
+    $q.notify({
+      type: 'positive',
+      message: translate('requestDeclinedSuccessfully')
+    });
+
+    router.push('/confirm-requests').catch((err) => {
+      console.error(err);
+    });
+  } catch (err) {
+    await handleReviewError(err, 'errors.failedToDeclineRequest');
+  } finally {
+    loading.value = false;
+  }
 };
 
 onMounted(async () => {

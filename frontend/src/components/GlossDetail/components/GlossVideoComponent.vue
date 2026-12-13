@@ -8,7 +8,7 @@
       <StoredVideo
         v-for="video in sortedVideosWithUrl"
         :key="video.id"
-        :ref="(el) => registerVideoRef(video.id, el)"
+        :ref="(el) => registerVideoRef(video.id ?? '', el)"
         class="angle-video"
         :class="{ 'angle-video--active': video.id === selectedVideo }"
         :src="video.url"

@@ -99,7 +99,7 @@ const currentVideo = computed(() => {
       angle: '',
       priority: 0,
       id: '',
-    } as Video
+    }
   }
   return videos[currentIndex.value] as Video
 })

@@ -201,7 +201,7 @@ const isSidebarOpen = ref(false)
 const openLogin = inject<() => void>('openLogin', () => {})
 
 const navigateTo = (path: string) => {
-  router.push(path)
+  void router.push(path)
   isSidebarOpen.value = false
 }
 

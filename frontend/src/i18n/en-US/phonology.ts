@@ -4,6 +4,7 @@ const phonology : PhonologyTranslateKeys = {
   phonology: {
     configurationChange: {
       EMPTY: 'Empty',
+      EMPTY_description: "No configuration change",
       BENDING: 'Bending',
       BENDING_description: 'The selected fingers flex at the proximal joints only',
       CLOSING: 'Closing',

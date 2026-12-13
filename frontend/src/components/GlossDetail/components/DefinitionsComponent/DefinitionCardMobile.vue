@@ -116,14 +116,14 @@ import UploadVideoComponent from 'src/components/UploadVideoComponent.vue';
 import DefinitionTranslationsComponent from './DefinitionTranslationsComponent.vue';
 import { getVideoUrl } from 'src/utils/videoUrl';
 
-const props = defineProps<{
+defineProps<{
   definition: Definition;
   allowEdit: boolean;
   inlineEdit?: boolean;
   hideDefinitionVideo?: boolean;
 }>();
 
-const emit = defineEmits<{
+defineEmits<{
   (e: 'save', definition: Definition): void;
   (e: 'delete', definition: Definition): void;
   (e: 'uploadVideo', definition: Definition, url: string): void;

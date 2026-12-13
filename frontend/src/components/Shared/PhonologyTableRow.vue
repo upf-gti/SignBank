@@ -83,7 +83,7 @@
 <script setup lang="ts">
 import { computed, defineComponent, h } from 'vue';
 import { QSelect, QInput, QBtnToggle } from 'quasar';
-import translate from 'src/utils/translate';
+import translate, { toDisplayText } from 'src/utils/translate';
 import { getOptionLabel, type PhonologySelectOption } from 'src/utils/phonologyOptions';
 
 const props = withDefaults(defineProps<{
@@ -141,7 +141,7 @@ function formatReadLabel(hand: 'dominant' | 'nonDominant' | 'shared'): string {
     return props.value ? translate('yes') : translate('no');
   }
   if (props.rowType === 'text') {
-    const text = String(props.value ?? '').trim();
+    const text = toDisplayText(props.value).trim();
     return text || translate('notSet');
   }
   if (hand === 'nonDominant') {
@@ -176,7 +176,7 @@ const editControl = defineComponent({
     return () => {
       if (props.rowType === 'text') {
         return h(QInput, {
-          modelValue: String(props.value ?? ''),
+          modelValue: toDisplayText(props.value),
           clearable: true,
           dense: true,
           outlined: true,

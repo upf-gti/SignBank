@@ -1,4 +1,4 @@
-import { PrismaClient, Role, Language, LexicalCategory, GlossStatus, RelationType } from '@prisma/client';
+import { PrismaClient, Role } from '@prisma/client';
 import * as argon2 from 'argon2';
 
 const prisma = new PrismaClient();

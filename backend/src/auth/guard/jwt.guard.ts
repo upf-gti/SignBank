@@ -10,7 +10,6 @@ export class JwtGuard extends AuthGuard('jwt') {
   }
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
-    const request = context.switchToHttp().getRequest();
     
     const isPublic = this.reflector.getAllAndOverride('isPublic', [
       context.getHandler(),
@@ -31,7 +30,7 @@ export class JwtGuard extends AuthGuard('jwt') {
     return true;
   }
 
-  handleRequest(err: any, user: any, info: any) {
+  handleRequest(err: any, user: any, _info: any) {
     // If there's an error or no user, throw an error
     if (err || !user) {
       throw err || new UnauthorizedException('Invalid token or user not found');
