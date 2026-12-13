@@ -13,12 +13,28 @@
 </template>
 
 <script setup lang="ts">
-import { computed, provide, ref } from 'vue';
+import { computed, provide, ref, watch } from 'vue';
+import { useRoute, useRouter } from 'vue-router';
+import { isRouteForbidden, notifyAdminOnly } from 'src/router/role-guard';
 import HeaderComponent from 'components/HeaderComponent.vue';
 import loginComponent from 'components/loginComponent.vue';
 import useUser from 'src/stores/user.store';
 
 const userStore = useUser();
+const route = useRoute();
+const router = useRouter();
+
+// The router guard lets logged-out users stay on the page they opened; once they
+// log in, check that page again.
+watch(
+  () => userStore.isLoggedIn,
+  async (isLoggedIn) => {
+    if (isLoggedIn && isRouteForbidden(route)) {
+      notifyAdminOnly();
+      await router.replace('/');
+    }
+  },
+);
 const isLoginDialogOpen = ref(false);
 
 const showLoginDialog = computed(() => !userStore.isLoggedIn || isLoginDialogOpen.value);

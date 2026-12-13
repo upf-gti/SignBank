@@ -29,6 +29,7 @@ const routes: RouteRecordRaw[] = [
   {
     path: '/confirm-requests',
     component: () => import('layouts/MainLayout.vue'),
+    meta: { requiresAdmin: true },
     children: [
       { path: '', component: () => import('pages/ConfirmRequestsPage.vue') },
       { path: 'review/:id', component: () => import('pages/ReviewGlossRequest.vue') },
@@ -37,6 +38,7 @@ const routes: RouteRecordRaw[] = [
   {
     path: '/user-management',
     component: () => import('layouts/MainLayout.vue'),
+    meta: { requiresAdmin: true },
     children: [
       { path: '', component: () => import('pages/UserManagementPage.vue') },
     ],
@@ -44,6 +46,7 @@ const routes: RouteRecordRaw[] = [
   {
     path: '/bulk-import',
     component: () => import('layouts/MainLayout.vue'),
+    meta: { requiresAdmin: true },
     children: [
       { path: '', component: () => import('pages/BulkImportPage.vue') },
     ],
@@ -51,6 +54,7 @@ const routes: RouteRecordRaw[] = [
   {
     path: '/phonology-catalog',
     component: () => import('layouts/MainLayout.vue'),
+    meta: { requiresAdmin: true },
     children: [
       { path: '', component: () => import('pages/PhonologyCatalogPage.vue') },
     ],
