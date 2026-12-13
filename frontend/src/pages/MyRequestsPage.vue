@@ -163,6 +163,24 @@
                     @click="$router.push(`/gloss/${request.glossId}`)"
                   />
                   <q-btn
+                    v-if="request.status === 'DENIED'"
+                    flat
+                    dense
+                    icon="edit"
+                    :label="translate('editAndResubmit')"
+                    color="primary"
+                    @click="reopenRequest(request.id)"
+                  />
+                  <q-btn
+                    v-if="request.status === 'NOT_COMPLETED'"
+                    flat
+                    dense
+                    icon="delete"
+                    :label="translate('deleteDraft')"
+                    color="negative"
+                    @click="confirmDeleteDraft(request.id)"
+                  />
+                  <q-btn
                     flat
                     dense
                     icon="info"
@@ -183,12 +201,45 @@
 <script setup lang="ts">
 import { ref, onMounted, computed } from 'vue';
 import { useRouter } from 'vue-router';
+import { useQuasar } from 'quasar';
+import { apiErrorMessage } from 'src/utils/apiError';
 import { api } from 'src/services/api';
 import translate from 'src/utils/translate';
 import { GlossRequest, RequestStatus } from 'src/types/models';
 import EmptyState from 'src/components/Shared/EmptyState.vue';
 
 const $router = useRouter();
+const $q = useQuasar();
+
+async function reopenRequest(id: string) {
+  try {
+    await api.glossRequests.reopen(id);
+    await $router.push(`/my-requests/edit/${id}`);
+  } catch (err) {
+    $q.notify({ type: 'negative', message: apiErrorMessage(err, translate('errors.failedToLoadRequests')) });
+  }
+}
+
+function confirmDeleteDraft(id: string) {
+  $q.dialog({
+    title: translate('deleteDraft'),
+    message: translate('confirmDeleteDraft'),
+    cancel: true,
+    persistent: true
+  }).onOk(() => {
+    void deleteDraft(id);
+  });
+}
+
+async function deleteDraft(id: string) {
+  try {
+    await api.glossRequests.deleteDraft(id);
+    $q.notify({ type: 'positive', message: translate('draftDeleted') });
+    await fetchRequests();
+  } catch (err) {
+    $q.notify({ type: 'negative', message: apiErrorMessage(err, translate('errors.failedToLoadRequests')) });
+  }
+}
 const requests = ref<GlossRequest[]>([]);
 const loading = ref(true);
 const error = ref<string | null>(null);

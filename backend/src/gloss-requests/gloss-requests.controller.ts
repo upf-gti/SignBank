@@ -1,4 +1,4 @@
-import { Controller, Get, Post, Body, Request, Param } from '@nestjs/common';
+import { Controller, Get, Post, Delete, Body, Request, Param } from '@nestjs/common';
 import { GlossRequestsService } from './gloss-requests.service';
 import { Roles } from '../auth/decorator/roles.decorator';
 import { Role } from '@prisma/client';
@@ -60,6 +60,16 @@ export class GlossRequestsController {
       req.user.id,
       declineGlossRequestDto,
     );
+  }
+
+  @Post(':id/reopen')
+  async reopenGlossRequest(@Request() req, @Param('id') id: string) {
+    return this.glossRequestsService.reopenGlossRequest(id, req.user.id);
+  }
+
+  @Delete(':id')
+  async deleteDraft(@Request() req, @Param('id') id: string) {
+    return this.glossRequestsService.deleteDraft(id, req.user.id);
   }
 
   @Post(':id/submit')

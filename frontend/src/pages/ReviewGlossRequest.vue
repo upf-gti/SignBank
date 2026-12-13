@@ -43,6 +43,17 @@
           </div>
 
           <q-banner
+            v-if="isPendingReview && glossRequest?.denyReason"
+            class="q-mt-md bg-orange-1 text-orange-10"
+            rounded
+          >
+            <template #avatar>
+              <q-icon name="replay" />
+            </template>
+            {{ translate('resubmittedAfterDecline', { reason: glossRequest.denyReason }) }}
+          </q-banner>
+
+          <q-banner
             v-if="!isPendingReview"
             class="q-mt-md"
             rounded

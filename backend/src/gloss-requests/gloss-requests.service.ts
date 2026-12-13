@@ -1,4 +1,5 @@
-import { Injectable, NotFoundException, ForbiddenException, BadRequestException, ConflictException } from '@nestjs/common';
+import { Injectable, NotFoundException, ForbiddenException, BadRequestException, ConflictException, Logger } from '@nestjs/common';
+import { VideosService } from '../videos/videos.service';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { PrismaService } from '../prisma/prisma.service';
 import { CreateGlossRequestDto } from './dto/create-gloss-request.dto';
@@ -48,10 +49,89 @@ const requestedGlossDataInclude = {
 
 @Injectable()
 export class GlossRequestsService {
+  private readonly logger = new Logger(GlossRequestsService.name);
+
   constructor(
     private prisma: PrismaService,
     private eventEmitter: EventEmitter2,
+    private videosService: VideosService,
   ) {}
+
+  /** Moves the owner's denied request back to draft; the deny reason stays as context. */
+  async reopenGlossRequest(id: string, userId: string) {
+    const { count } = await this.prisma.glossRequest.updateMany({
+      where: { id, creatorId: userId, status: RequestStatus.DENIED },
+      data: { status: RequestStatus.NOT_COMPLETED },
+    });
+    if (count === 0) {
+      await this.throwOwnRequestStatusError(id, userId, 'Only a declined request can be reopened');
+    }
+    return this.getGlossRequest(id, { id: userId, role: Role.USER });
+  }
+
+  /** Deletes the owner's draft, its gloss content and the video files it uploaded. */
+  async deleteDraft(id: string, userId: string) {
+    const request = await this.prisma.glossRequest.findUnique({
+      where: { id },
+      include: {
+        requestedGlossData: {
+          include: {
+            glossVideos: { include: { videos: true } },
+            examples: true,
+            definitions: true,
+            compoundParts: { include: { inlineSignVideo: { include: { videos: true } } } },
+          },
+        },
+      },
+    });
+    if (!request || request.creatorId !== userId) {
+      throw new NotFoundException('Gloss request not found');
+    }
+    if (request.status !== RequestStatus.NOT_COMPLETED) {
+      throw new ConflictException('Only a draft that was never submitted can be deleted');
+    }
+
+    const glossData = request.requestedGlossData;
+    const inlineSignVideos = glossData.compoundParts
+      .map((part) => part.inlineSignVideo)
+      .filter((signVideo): signVideo is NonNullable<typeof signVideo> => !!signVideo);
+    const signVideos = [...glossData.glossVideos, ...inlineSignVideos];
+    const videoDataIds = [
+      ...signVideos.map((signVideo) => signVideo.videoDataId),
+      ...glossData.compoundParts.map((part) => part.inlinePhonologyId).filter((id): id is string => !!id),
+    ];
+    const files = [
+      ...signVideos.flatMap((signVideo) => signVideo.videos.map((video) => video.url)),
+      ...glossData.examples.map((example) => example.exampleVideoURL),
+      ...glossData.definitions.map((definition) => definition.videoDefinitionUrl),
+    ].filter((url): url is string => !!url);
+
+    // Deleting the gloss cascades to the request, its content and its sign videos.
+    await this.prisma.$transaction([
+      this.prisma.glossData.delete({ where: { id: glossData.id } }),
+      this.prisma.signVideo.deleteMany({ where: { id: { in: inlineSignVideos.map((signVideo) => signVideo.id) } } }),
+      this.prisma.videoData.deleteMany({ where: { id: { in: videoDataIds } } }),
+    ]);
+
+    await this.deleteFiles(files);
+    return { deleted: true };
+  }
+
+  private async deleteFiles(urls: string[]) {
+    const results = await Promise.allSettled(urls.map((url) => this.videosService.deleteVideo(url)));
+    const failed = results.filter((result) => result.status === 'rejected').length;
+    if (failed > 0) {
+      this.logger.warn(`draft video cleanup left files behind failed_count=${failed} total=${urls.length}`);
+    }
+  }
+
+  private async throwOwnRequestStatusError(id: string, userId: string, message: string): Promise<never> {
+    const request = await this.prisma.glossRequest.findUnique({ where: { id } });
+    if (!request || request.creatorId !== userId) {
+      throw new NotFoundException('Gloss request not found');
+    }
+    throw new ConflictException(message);
+  }
 
   async getAllPendingRequests() {
     return this.prisma.glossRequest.findMany({
