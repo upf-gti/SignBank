@@ -967,6 +967,9 @@ interface TranslateKeys extends PhonologyTranslateKeys {
   bulkImportMessage: string;
   bulkImportFinished: string;
   bulkImportFailed: string;
+  bulkImportProgress: string;
+  bulkImportTooLarge: string;
+  bulkImportPartiallyFailed: string;
   bulkImportOverwriteOne: string;
   bulkImportOverwriteOneDone: string;
   phonologyCatalog: string;
