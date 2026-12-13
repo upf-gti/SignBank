@@ -38,7 +38,7 @@ For environment variables, compose files, and first-time DB setup, see the root 
 | Path | Role |
 |------|------|
 | `frontend/` | Quasar SPA: search UI, gloss detail, requests workflow, admin screens |
-| `backend/` | NestJS API, Prisma schema & migrations, scheduled jobs (e.g. backup) |
+| `backend/` | NestJS API, Prisma schema & migrations, scheduled jobs |
 | `nginx/` | Reverse proxy config and TLS cert mount points |
 | `typesense/` | Typesense data directory (volume) |
 | `docker-compose-local.yaml` | Local dev stack |
@@ -70,7 +70,6 @@ Each domain typically has `*.module.ts`, `*.controller.ts`, and `*.service.ts` u
 | `SearchModule` | Search API backed by Typesense |
 | `TypesenseModule` | Collection init/sync/status |
 | `SensesModule`, `DefinitionsModule`, `ExamplesModule`, `TranslationsModule`, `ExampleTranslationsModule` | CRUD slices used by gloss editing |
-| `BackupModule` | Scheduled DB backup logic (see `src/backup/`) |
 
 HTTP route inventory and auth notes: [backend/README.md](../backend/README.md).
 
@@ -136,7 +135,7 @@ More detail: [frontend/README.md](../frontend/README.md).
 | Authorization | Backend guards (per-route); UI hides admin items in `HeaderComponent` (`isAdmin`) |
 | Search index | `TypesenseModule` + Typesense container; frontend uses search API |
 | File uploads | Backend video upload endpoints; files served via **dufs** |
-| Scheduled backups | Docker `db-backup` service (Postgres dumps) + optional `BackupModule` in API |
+| Scheduled backups | Docker `db-backup` service (kartoza/pg-backup, daily Postgres dumps) |
 | CI / release | `.github/workflows/` |
 
 ---
