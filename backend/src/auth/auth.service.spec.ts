@@ -7,14 +7,14 @@ import { LoginAttemptsService } from './login-attempts.service';
 describe('AuthService', () => {
   let users: { findByEmail: jest.Mock; findById: jest.Mock };
   let sessions: { create: jest.Mock; rotate: jest.Mock; revoke: jest.Mock; revokeAll: jest.Mock };
-  let jwt: { sign: jest.Mock };
+  let jwt: { sign: jest.Mock; verify: jest.Mock };
   let service: AuthService;
   const user = { id: 'u1', email: 'u1@example.com', username: 'u1', role: 'USER', tokenVersion: 3 } as any;
 
   beforeEach(() => {
     users = { findByEmail: jest.fn(), findById: jest.fn() };
     sessions = { create: jest.fn().mockResolvedValue('r'.repeat(80)), rotate: jest.fn(), revoke: jest.fn(), revokeAll: jest.fn() };
-    jwt = { sign: jest.fn().mockReturnValue('access') };
+    jwt = { sign: jest.fn().mockReturnValue('access'), verify: jest.fn() } as any;
     service = new AuthService(users as any, jwt as unknown as JwtService, sessions as any, new LoginAttemptsService());
   });
 
@@ -48,6 +48,7 @@ describe('AuthService', () => {
     expect(sessions.rotate).toHaveBeenCalledWith('o'.repeat(80));
     expect(result).toEqual({
       access_token: 'access',
+      media_token: 'access',
       refresh_token: 'n'.repeat(80),
       user: { id: 'u1', username: 'u1', email: 'u1@example.com', role: 'USER' },
     });
@@ -75,6 +76,30 @@ describe('AuthService', () => {
     }
 
     await expect(service.validateUser('U1@example.com', 'right-password')).rejects.toBeInstanceOf(HttpException);
+  });
+
+  describe('isValidMediaToken', () => {
+    it('accepts a media token of a user whose sessions were not revoked', async () => {
+      jwt.verify.mockReturnValue({ sub: 'u1', ver: 3, typ: 'media' });
+      users.findById.mockResolvedValue(user);
+      expect(await service.isValidMediaToken('token')).toBe(true);
+    });
+
+    it('rejects a revoked, forged or non-media token', async () => {
+      users.findById.mockResolvedValue(user);
+
+      jwt.verify.mockReturnValue({ sub: 'u1', ver: 2, typ: 'media' });
+      expect(await service.isValidMediaToken('token')).toBe(false);
+
+      jwt.verify.mockReturnValue({ sub: 'u1', ver: 3, email: 'e', role: 'USER' });
+      expect(await service.isValidMediaToken('access-token')).toBe(false);
+
+      jwt.verify.mockImplementation(() => {
+        throw new Error('invalid signature');
+      });
+      expect(await service.isValidMediaToken('forged')).toBe(false);
+      expect(await service.isValidMediaToken(undefined)).toBe(false);
+    });
   });
 
   it('accepts the right password and clears earlier failures', async () => {

@@ -14,6 +14,15 @@ export interface AccessTokenPayload {
   ver: number;
 }
 
+interface MediaTokenPayload {
+  sub: string;
+  ver: number;
+  typ: 'media';
+}
+
+// Long enough for a viewing session; every login and refresh issues a new one.
+const MEDIA_TOKEN_TTL = '12h';
+
 @Injectable()
 export class AuthService {
   private readonly logger = new Logger(AuthService.name);
@@ -59,6 +68,7 @@ export class AuthService {
     return {
       access_token: this.signAccessToken(user),
       refresh_token: await this.sessions.create(user.id),
+      media_token: this.signMediaToken(user),
       user: this.publicUser(user),
     };
   }
@@ -84,8 +94,24 @@ export class AuthService {
     return {
       access_token: this.signAccessToken(user),
       refresh_token: token,
+      media_token: this.signMediaToken(user),
       user: this.publicUser(user),
     };
+  }
+
+  /** True when the media cookie belongs to a user whose sessions were not revoked since it was issued. */
+  async isValidMediaToken(token: string | undefined): Promise<boolean> {
+    if (!token) return false;
+    let payload: MediaTokenPayload;
+    try {
+      payload = this.jwtService.verify<MediaTokenPayload>(token);
+    } catch {
+      return false;
+    }
+    if (payload.typ !== 'media' || !payload.sub) return false;
+
+    const user = await this.users.findById(payload.sub);
+    return !!user && user.tokenVersion === payload.ver;
   }
 
   async logout(refreshToken?: string) {
@@ -97,6 +123,11 @@ export class AuthService {
 
   private publicUser(user: User) {
     return { id: user.id, username: user.username, email: user.email, role: user.role };
+  }
+
+  private signMediaToken(user: User): string {
+    const payload: MediaTokenPayload = { sub: user.id, ver: user.tokenVersion, typ: 'media' };
+    return this.jwtService.sign(payload, { expiresIn: MEDIA_TOKEN_TTL });
   }
 
   private signAccessToken(user: User): string {

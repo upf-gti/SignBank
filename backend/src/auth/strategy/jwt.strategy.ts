@@ -15,8 +15,9 @@ export class JwtStrategy extends PassportStrategy(Strategy, 'jwt') {
     });
   }
 
-  async validate(payload: AccessTokenPayload) {
-    if (!payload?.sub) {
+  async validate(payload: AccessTokenPayload & { typ?: string }) {
+    // Media cookies are signed with the same secret but must never work as API tokens.
+    if (!payload?.sub || payload.typ !== undefined) {
       throw new UnauthorizedException('Invalid token payload');
     }
 

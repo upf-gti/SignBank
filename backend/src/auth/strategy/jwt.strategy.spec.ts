@@ -25,6 +25,11 @@ describe('JwtStrategy', () => {
     await expect(strategy.validate({ sub: 'u1', email: 'e', role: 'USER', ver: 2 })).rejects.toBeInstanceOf(UnauthorizedException);
   });
 
+  it('rejects media cookies used as API tokens', async () => {
+    prisma.user.findUnique.mockResolvedValue({ id: 'u1', role: 'USER', tokenVersion: 2 });
+    await expect(strategy.validate({ sub: 'u1', ver: 2, typ: 'media' } as any)).rejects.toBeInstanceOf(UnauthorizedException);
+  });
+
   it('rejects tokens of deleted users', async () => {
     prisma.user.findUnique.mockResolvedValue(null);
     await expect(strategy.validate({ sub: 'u1', email: 'e', role: 'USER', ver: 0 })).rejects.toBeInstanceOf(UnauthorizedException);
