@@ -22,7 +22,7 @@
       <q-select
         v-else
         v-model="localData.handedness"
-        :options="phonologyOptions.handednessOptions"
+        :options="phonologyOptions.handednessOptions.value"
         outlined
         dense
         emit-value
@@ -96,7 +96,7 @@
             @update:dominant="updateField('dominantConfiguration', $event)"
             @update:non-dominant="updateField('nonDominantConfiguration', $event)"
             @update:both="updateBoth('dominantConfiguration', 'nonDominantConfiguration', $event)"
-            @filter="(val, update) => filterFn(val, update, phonologyOptions.handConfigurationOptions, 'configuration')"
+            @filter="(val, update) => filterFn(val, update, phonologyOptions.handConfigurationOptions.value, 'configuration')"
           />
 
           <!-- Per-hand: relation between articulators -->
@@ -111,7 +111,7 @@
             @update:dominant="updateField('dominantRelationBetweenArticulators', $event)"
             @update:non-dominant="updateField('nonDominantRelationBetweenArticulators', $event)"
             @update:both="updateBoth('dominantRelationBetweenArticulators', 'nonDominantRelationBetweenArticulators', $event)"
-            @filter="(val, update) => filterFn(val, update, phonologyOptions.relationBetweenArticulatorsOptions, 'relationBetweenArticulators')"
+            @filter="(val, update) => filterFn(val, update, phonologyOptions.relationBetweenArticulatorsOptions.value, 'relationBetweenArticulators')"
           />
 
           <!-- Shared rows -->
@@ -170,7 +170,7 @@
           @update:dominant="updateField('dominantRelationBetweenArticulators', $event)"
           @update:non-dominant="updateField('nonDominantRelationBetweenArticulators', $event)"
           @update:both="updateBoth('dominantRelationBetweenArticulators', 'nonDominantRelationBetweenArticulators', $event)"
-          @filter="(val, update) => filterFn(val, update, phonologyOptions.relationBetweenArticulatorsOptions, 'relationBetweenArticulators')"
+          @filter="(val, update) => filterFn(val, update, phonologyOptions.relationBetweenArticulatorsOptions.value, 'relationBetweenArticulators')"
         />
         <PhonologyTableRow
           v-for="row in advancedSharedRows"

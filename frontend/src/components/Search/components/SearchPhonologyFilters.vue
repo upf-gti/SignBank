@@ -25,7 +25,7 @@
         <q-select
           v-else
           v-model="localData.handedness"
-          :options="phonologyOptions.handednessOptions"
+          :options="phonologyOptions.handednessOptions.value"
           :label="translate('handedness')"
           clearable
           emit-value
@@ -67,7 +67,7 @@
           options-dense
           use-input
           input-debounce="300"
-          @filter="(val, update) => filterFn(val, update, phonologyOptions.handConfigurationOptions, 'dominantConfiguration')"
+          @filter="(val, update) => filterFn(val, update, phonologyOptions.handConfigurationOptions.value, 'dominantConfiguration')"
           @update:model-value="updateField('dominantConfiguration', $event)"
         />
       </div>
@@ -104,7 +104,7 @@
           options-dense
           use-input
           input-debounce="300"
-          @filter="(val, update) => filterFn(val, update, phonologyOptions.configurationChangeOptions, 'configurationChanges')"
+          @filter="(val, update) => filterFn(val, update, phonologyOptions.configurationChangeOptions.value, 'configurationChanges')"
           @update:model-value="updateField('configurationChanges', $event)"
         >
           <template #option="{ opt }">
@@ -155,7 +155,7 @@
           options-dense
           use-input
           input-debounce="300"
-          @filter="(val, update) => filterFn(val, update, phonologyOptions.relationBetweenArticulatorsOptions, 'dominantRelationBetweenArticulators')"
+          @filter="(val, update) => filterFn(val, update, phonologyOptions.relationBetweenArticulatorsOptions.value, 'dominantRelationBetweenArticulators')"
           @update:model-value="updateField('dominantRelationBetweenArticulators', $event)"
         />
       </div>
@@ -192,7 +192,7 @@
           options-dense
           use-input
           input-debounce="300"
-          @filter="(val, update) => filterFn(val, update, phonologyOptions.locationOptions, 'location')"
+          @filter="(val, update) => filterFn(val, update, phonologyOptions.locationOptions.value, 'location')"
           @update:model-value="updateField('location', $event)"
         />
       </div>
@@ -229,7 +229,7 @@
           options-dense
           use-input
           input-debounce="300"
-          @filter="(val, update) => filterFn(val, update, phonologyOptions.movementRelatedOrientationOptions, 'movementRelatedOrientation')"
+          @filter="(val, update) => filterFn(val, update, phonologyOptions.movementRelatedOrientationOptions.value, 'movementRelatedOrientation')"
           @update:model-value="updateField('movementRelatedOrientation', $event)"
         />
       </div>
@@ -266,7 +266,7 @@
           options-dense
           use-input
           input-debounce="300"
-          @filter="(val, update) => filterFn(val, update, phonologyOptions.orientationRelatedToLocationOptions, 'orientationRelatedToLocation')"
+          @filter="(val, update) => filterFn(val, update, phonologyOptions.orientationRelatedToLocationOptions.value, 'orientationRelatedToLocation')"
           @update:model-value="updateField('orientationRelatedToLocation', $event)"
         />
       </div>
@@ -303,7 +303,7 @@
           options-dense
           use-input
           input-debounce="300"
-          @filter="(val, update) => filterFn(val, update, phonologyOptions.orientationChangeOptions, 'orientationChange')"
+          @filter="(val, update) => filterFn(val, update, phonologyOptions.orientationChangeOptions.value, 'orientationChange')"
           @update:model-value="updateField('orientationChange', $event)"
         />
       </div>
@@ -340,7 +340,7 @@
           options-dense
           use-input
           input-debounce="300"
-          @filter="(val, update) => filterFn(val, update, phonologyOptions.contactTypeOptions, 'contactType')"
+          @filter="(val, update) => filterFn(val, update, phonologyOptions.contactTypeOptions.value, 'contactType')"
           @update:model-value="updateField('contactType', $event)"
         />
       </div>
@@ -377,7 +377,7 @@
           options-dense
           use-input
           input-debounce="300"
-          @filter="(val, update) => filterFn(val, update, phonologyOptions.movementTypeOptions, 'movementType')"
+          @filter="(val, update) => filterFn(val, update, phonologyOptions.movementTypeOptions.value, 'movementType')"
           @update:model-value="updateField('movementType', $event)"
         />
       </div>
@@ -414,7 +414,7 @@
           options-dense
           use-input
           input-debounce="300"
-          @filter="(val, update) => filterFn(val, update, phonologyOptions.movementDirectionOptions, 'movementDirection')"
+          @filter="(val, update) => filterFn(val, update, phonologyOptions.movementDirectionOptions.value, 'movementDirection')"
           @update:model-value="updateField('movementDirection', $event)"
         />
       </div>
