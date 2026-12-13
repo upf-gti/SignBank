@@ -4,16 +4,13 @@ import { GetUser } from '../auth/decorator/get-user.decorator';
 import { GlossAccessService, GlossEditor } from '../gloss-access/gloss-access.service';
 import { Roles } from '../auth/decorator/roles.decorator';
 import { Role } from '@prisma/client';
-import { UpdateDefinitionDto, UpdateDefinitionTranslationDto } from './dto/update-definition.dto';
 import { UpdateCompoundDto } from './dto/update-compound.dto';
 import {
   CreateMinimalPairDto,
   CreateRelationDto,
-  ExampleBodyDto,
   PriorityDto,
   ReorderSignVideosDto,
   ReorderVideosDto,
-  TranslationBodyDto,
   UpdateGlossDto,
   UpdateMinimalPairDto,
   UpdateRelationDto,
@@ -48,48 +45,6 @@ export class GlossDataController {
   @Roles(Role.ADMIN)
   async unarchiveGloss(@Param('id') id: string) {
     return this.glossDataService.unarchiveGloss(id);
-  }
-
-  @Delete('examples/:id')
-  @Roles(Role.ADMIN)
-  async deleteExample(@Param('id') id: string) {
-    return this.glossDataService.deleteExample(id);
-  }
-
-  @Delete('sign-videos/:id')
-  @Roles(Role.ADMIN)
-  async deleteSignVideo(@Param('id') id: string) {
-    return this.glossDataService.deleteSignVideo(id);
-  }
-
-  @Delete('videos/:id')
-  @Roles(Role.ADMIN)
-  async deleteVideo(@Param('id') id: string) {
-    return this.glossDataService.deleteVideo(id);
-  }
-
-  @Delete('video-data/:id')
-  @Roles(Role.ADMIN)
-  async deleteVideoData(@Param('id') id: string) {
-    return this.glossDataService.deleteVideoData(id);
-  }
-
-  @Delete('gloss-translations/:id')
-  @Roles(Role.ADMIN)
-  async deleteGlossTranslation(@Param('id') id: string) {
-    return this.glossDataService.deleteGlossTranslation(id);
-  }
-
-  @Delete('definition-translations/:id')
-  @Roles(Role.ADMIN)
-  async deleteDefinitionTranslation(@Param('id') id: string) {
-    return this.glossDataService.deleteDefinitionTranslation(id);
-  }
-
-  @Delete('example-translations/:id')
-  @Roles(Role.ADMIN)
-  async deleteExampleTranslation(@Param('id') id: string) {
-    return this.glossDataService.deleteExampleTranslation(id);
   }
 
   @Post(':id/relations')
@@ -138,98 +93,6 @@ export class GlossDataController {
   @Roles(Role.ADMIN)
   async deleteMinimalPair(@Param('pairId') pairId: string) {
     return this.glossDataService.deleteMinimalPair(pairId);
-  }
-
-  @Post(':glossDataId/definitions')
-  @Roles(Role.ADMIN)
-  async createDefinition(
-    @Param('glossDataId') glossDataId: string,
-    @Body() data: UpdateDefinitionDto,
-  ) {
-    return this.glossDataService.createDefinition(glossDataId, data);
-  }
-
-  @Patch(':glossDataId/definitions/:definitionId')
-  @Roles(Role.ADMIN)
-  async updateDefinition(
-    @Param('glossDataId') glossDataId: string,
-    @Param('definitionId') definitionId: string,
-    @Body() data: UpdateDefinitionDto,
-  ) {
-    return this.glossDataService.updateDefinition(glossDataId, definitionId, data);
-  }
-
-  @Delete(':glossDataId/definitions/:definitionId')
-  @Roles(Role.ADMIN)
-  async deleteDefinition(
-    @Param('glossDataId') glossDataId: string,
-    @Param('definitionId') definitionId: string,
-  ) {
-    return this.glossDataService.deleteDefinition(glossDataId, definitionId);
-  }
-
-  @Patch('definitions/:definitionId/translations/:translationId')
-  @Roles(Role.ADMIN)
-  async updateDefinitionTranslation(
-    @Param('definitionId') definitionId: string,
-    @Param('translationId') translationId: string,
-    @Body() data: UpdateDefinitionTranslationDto,
-  ) {
-    return this.glossDataService.updateDefinitionTranslation(definitionId, translationId, data);
-  }
-
-  @Post(':glossDataId/translations')
-  @Roles(Role.ADMIN)
-  async createGlossTranslation(
-    @Param('glossDataId') glossDataId: string,
-    @Body() data: TranslationBodyDto,
-  ) {
-    return this.glossDataService.createGlossTranslation(glossDataId, data);
-  }
-
-  @Patch('gloss-translations/:id')
-  @Roles(Role.ADMIN)
-  async updateGlossTranslation(
-    @Param('id') id: string,
-    @Body() data: TranslationBodyDto,
-  ) {
-    return this.glossDataService.updateGlossTranslation(id, data);
-  }
-
-  @Post(':glossDataId/examples')
-  @Roles(Role.ADMIN)
-  async createExample(
-    @Param('glossDataId') glossDataId: string,
-    @Body() data: ExampleBodyDto,
-  ) {
-    return this.glossDataService.createExample(glossDataId, data);
-  }
-
-  @Patch('examples/:id')
-  @Roles(Role.ADMIN)
-  async updateExample(
-    @Param('id') id: string,
-    @Body() data: ExampleBodyDto,
-  ) {
-    return this.glossDataService.updateExample(id, data);
-  }
-
-  @Post('examples/:exampleId/translations')
-  @Roles(Role.ADMIN)
-  async createExampleTranslation(
-    @Param('exampleId') exampleId: string,
-    @Body() data: TranslationBodyDto,
-  ) {
-    return this.glossDataService.createExampleTranslation(exampleId, data);
-  }
-
-  @Patch('example-translations/:id')
-  @Roles(Role.ADMIN)
-  async updateExampleTranslation(
-    @Param('id') id: string,
-    @Body() data: TranslationBodyDto,
-  ) {
-    return this.glossDataService.updateExampleTranslation(id, data);
   }
 
   @Patch('sign-videos/:signVideoId/priority')
