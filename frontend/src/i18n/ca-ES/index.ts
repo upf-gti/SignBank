@@ -10,6 +10,7 @@ const translations: TranslateKeys = {
   search: 'Cercar',
   sendRequest: 'Enviar sol·licitud',
   requestSubmittedSuccessfully: 'Sol·licitud enviada correctament',
+  sessionExpired: 'La sessió ha caducat. Torna a iniciar sessió.',
   requestAcceptedSuccessfully: 'Sol·licitud acceptada correctament',
   glossNameAlreadyPublished: 'Ja hi ha {count} glossa(es) publicada(es) amb aquest nom. Vols acceptar-la igualment?',
   requestDeclinedSuccessfully: 'Sol·licitud rebutjada correctament',
