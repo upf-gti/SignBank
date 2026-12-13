@@ -6,6 +6,18 @@ import { Roles } from '../auth/decorator/roles.decorator';
 import { Role, Language } from '@prisma/client';
 import { UpdateDefinitionDto, UpdateDefinitionTranslationDto } from './dto/update-definition.dto';
 import { UpdateCompoundDto } from './dto/update-compound.dto';
+import {
+  CreateMinimalPairDto,
+  CreateRelationDto,
+  ExampleBodyDto,
+  PriorityDto,
+  ReorderSignVideosDto,
+  ReorderVideosDto,
+  TranslationBodyDto,
+  UpdateGlossDto,
+  UpdateMinimalPairDto,
+  UpdateRelationDto,
+} from './dto/gloss-data-requests.dto';
 
 @Controller('gloss-data')
 export class GlossDataController {
@@ -22,7 +34,7 @@ export class GlossDataController {
 
   @Patch(':id/gloss')
   @Roles(Role.ADMIN)
-  async updateGloss(@Param('id') id: string, @Body() data: { gloss: string }) {
+  async updateGloss(@Param('id') id: string, @Body() data: UpdateGlossDto) {
     return this.glossDataService.updateGloss(id, data.gloss);
   }
 
@@ -84,7 +96,7 @@ export class GlossDataController {
   @Roles(Role.ADMIN)
   async createRelation(
     @Param('id') glossId: string,
-    @Body() data: { targetGlossId: string; relationType: string },
+    @Body() data: CreateRelationDto,
   ) {
     return this.glossDataService.createRelation(glossId, data.targetGlossId, data.relationType);
   }
@@ -93,7 +105,7 @@ export class GlossDataController {
   @Roles(Role.ADMIN)
   async updateRelation(
     @Param('relationId') relationId: string,
-    @Body() data: { relationType: string },
+    @Body() data: UpdateRelationDto,
   ) {
     return this.glossDataService.updateRelation(relationId, data.relationType);
   }
@@ -108,7 +120,7 @@ export class GlossDataController {
   @Roles(Role.ADMIN)
   async createMinimalPair(
     @Param('id') glossId: string,
-    @Body() data: { targetGlossId: string; distinction: string },
+    @Body() data: CreateMinimalPairDto,
   ) {
     return this.glossDataService.createMinimalPair(glossId, data.targetGlossId, data.distinction);
   }
@@ -117,7 +129,7 @@ export class GlossDataController {
   @Roles(Role.ADMIN)
   async updateMinimalPair(
     @Param('pairId') pairId: string,
-    @Body() data: { distinction: string },
+    @Body() data: UpdateMinimalPairDto,
   ) {
     return this.glossDataService.updateMinimalPair(pairId, data.distinction);
   }
@@ -170,7 +182,7 @@ export class GlossDataController {
   @Roles(Role.ADMIN)
   async createGlossTranslation(
     @Param('glossDataId') glossDataId: string,
-    @Body() data: { translation: string; language: Language },
+    @Body() data: TranslationBodyDto,
   ) {
     return this.glossDataService.createGlossTranslation(glossDataId, data);
   }
@@ -179,7 +191,7 @@ export class GlossDataController {
   @Roles(Role.ADMIN)
   async updateGlossTranslation(
     @Param('id') id: string,
-    @Body() data: { translation: string; language: Language },
+    @Body() data: TranslationBodyDto,
   ) {
     return this.glossDataService.updateGlossTranslation(id, data);
   }
@@ -188,7 +200,7 @@ export class GlossDataController {
   @Roles(Role.ADMIN)
   async createExample(
     @Param('glossDataId') glossDataId: string,
-    @Body() data: { example: string; exampleVideoURL: string },
+    @Body() data: ExampleBodyDto,
   ) {
     return this.glossDataService.createExample(glossDataId, data);
   }
@@ -197,7 +209,7 @@ export class GlossDataController {
   @Roles(Role.ADMIN)
   async updateExample(
     @Param('id') id: string,
-    @Body() data: { example: string; exampleVideoURL: string },
+    @Body() data: ExampleBodyDto,
   ) {
     return this.glossDataService.updateExample(id, data);
   }
@@ -206,7 +218,7 @@ export class GlossDataController {
   @Roles(Role.ADMIN)
   async createExampleTranslation(
     @Param('exampleId') exampleId: string,
-    @Body() data: { translation: string; language: Language },
+    @Body() data: TranslationBodyDto,
   ) {
     return this.glossDataService.createExampleTranslation(exampleId, data);
   }
@@ -215,7 +227,7 @@ export class GlossDataController {
   @Roles(Role.ADMIN)
   async updateExampleTranslation(
     @Param('id') id: string,
-    @Body() data: { translation: string; language: Language },
+    @Body() data: TranslationBodyDto,
   ) {
     return this.glossDataService.updateExampleTranslation(id, data);
   }
@@ -224,7 +236,7 @@ export class GlossDataController {
   @Roles(Role.ADMIN)
   async updateSignVideoPriority(
     @Param('signVideoId') signVideoId: string,
-    @Body() data: { priority: number },
+    @Body() data: PriorityDto,
   ) {
     return this.glossDataService.updateSignVideoPriority(signVideoId, data.priority);
   }
@@ -233,7 +245,7 @@ export class GlossDataController {
   @Roles(Role.ADMIN)
   async reorderSignVideos(
     @Param('glossDataId') glossDataId: string,
-    @Body() data: { signVideoIds: string[] },
+    @Body() data: ReorderSignVideosDto,
   ) {
     return this.glossDataService.reorderSignVideos(glossDataId, data.signVideoIds);
   }
@@ -242,7 +254,7 @@ export class GlossDataController {
   @Roles(Role.ADMIN)
   async updateVideoPriority(
     @Param('videoId') videoId: string,
-    @Body() data: { priority: number },
+    @Body() data: PriorityDto,
   ) {
     return this.glossDataService.updateVideoPriority(videoId, data.priority);
   }
@@ -251,7 +263,7 @@ export class GlossDataController {
   @Roles(Role.ADMIN)
   async reorderVideos(
     @Param('signVideoId') signVideoId: string,
-    @Body() data: { videoIds: string[] },
+    @Body() data: ReorderVideosDto,
   ) {
     return this.glossDataService.reorderVideos(signVideoId, data.videoIds);
   }

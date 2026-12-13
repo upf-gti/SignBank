@@ -1,5 +1,6 @@
 import { APP_GUARD } from '@nestjs/core';
-import { MODULE_METADATA } from '@nestjs/common/constants';
+import { MODULE_METADATA, ROUTE_ARGS_METADATA } from '@nestjs/common/constants';
+import { RouteParamtypes } from '@nestjs/common/enums/route-paramtypes.enum';
 import { AppModule } from '../app.module';
 import { JwtGuard } from './guard/jwt.guard';
 import { RolesGuard } from './guard/roles.guard';
@@ -40,5 +41,22 @@ describe('route access', () => {
       'HealthController.check',
       'VideosController.streamDriveVideo',
     ]);
+  });
+
+  // A body typed inline (e.g. { gloss: string }) reaches the service unvalidated and unwhitelisted.
+  it('validates every whole request body with a DTO class', () => {
+    const untyped = collectControllers(AppModule).flatMap((controller) =>
+      Object.getOwnPropertyNames(controller.prototype)
+        .filter((name) => name !== 'constructor')
+        .flatMap((name) => {
+          const args = Reflect.getMetadata(ROUTE_ARGS_METADATA, controller, name) ?? {};
+          const types: unknown[] = Reflect.getMetadata('design:paramtypes', controller.prototype, name) ?? [];
+          return Object.entries(args)
+            .filter(([key, arg]: [string, any]) => key.startsWith(`${RouteParamtypes.BODY}:`) && arg.data === undefined)
+            .filter(([, arg]: [string, any]) => [Object, undefined].includes(types[arg.index] as any))
+            .map(() => `${controller.name}.${name}`);
+        }),
+    );
+    expect(untyped).toEqual([]);
   });
 });
