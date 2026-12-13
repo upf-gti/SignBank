@@ -25,7 +25,6 @@ services:
       - ADMIN_PASSWORD=${ADMIN_PASSWORD}
       - PRISMA_CLI_BINARY_TARGETS=linux-musl,linux-musl-openssl-3.0.x
       - NODE_ENV=production
-      - BACKUP_ENABLED=false
     volumes:
       - ./nginx/certs:/app/certs:ro
       - ./backend/backups:/app/dist/backups
@@ -34,6 +33,12 @@ services:
     networks:
       - signbank
     restart: always
+    healthcheck:
+      test: ["CMD-SHELL", "node -e \"fetch('http://127.0.0.1:'+process.env.PORT+'/health').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))\""]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 90s
     depends_on:
       postgres:
         condition: service_healthy
@@ -115,8 +120,10 @@ services:
       - signbank
     restart: always
     depends_on:
-      - backend
-      - frontend
+      backend:
+        condition: service_healthy
+      frontend:
+        condition: service_started
 
   db-backup:
     image: kartoza/pg-backup:17-3.5
@@ -128,7 +135,7 @@ services:
       - POSTGRES_HOST=postgres
       - DBLIST=${POSTGRES_DB:-signbank_prod}
       - REMOVE_BEFORE=30
-      - CRON_SCHEDULE='0 4 * * *'
+      - CRON_SCHEDULE=0 4 * * *
     volumes:
       - ./backend/backups:/backups
     depends_on:

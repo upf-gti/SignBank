@@ -89,14 +89,38 @@ Or use `@default("")` in Prisma for migration 1.
 
 ---
 
-## Backup before migrate (production)
+## Backups
 
-**Via kartoza container** (automatic daily to `./backend/backups/`):
+The `db-backup` service (`kartoza/pg-backup`) is the only backup mechanism; the app itself does not back up anything.
 
-Manual dump:
+| Compose file | Schedule | Where the dumps go |
+|---|---|---|
+| `docker-compose-production.yaml` | daily 04:00 | `./backend/backups/` on the host |
+| `docker-compose.dockploy.yaml` / `docker-compose.ghcr.yaml` | daily 04:00 | named volume `db_backups` |
+| `docker-compose-local.yaml` | kartoza default | `./backend/backups/` |
+| `docker-compose-test.yaml` | once at start (`RUN_ONCE`) | `./backend/backups/` |
+
+Dumps older than 30 days are removed. Files look like `<year>/<Month>/PG_<db>.<day>-<Month>-<year>.dmp` (pg_dump custom format) plus `globals.sql`. They stay on the same server, so copy them elsewhere (e.g. a Dokploy backup destination or S3) for real disaster recovery.
+
+Manual dump before a risky migration:
 ```bash
-docker compose exec postgres pg_dump -U $POSTGRES_USER $POSTGRES_DB > backup_$(date +%Y%m%d).sql
+docker compose exec postgres pg_dump -U $POSTGRES_USER -Fc $POSTGRES_DB > backup_$(date +%Y%m%d).dmp
 ```
+
+### Restore a dump
+
+Restore into a new database first, check it, then switch:
+
+```bash
+# inside the compose network, with a Postgres 17 client (the dumps are made with pg_dump 17)
+docker run --rm --network <compose_network> -v <backups volume or ./backend/backups>:/backups   -e PGPASSWORD=$POSTGRES_PASSWORD postgres:17 sh -c '
+    createdb -h postgres -U $POSTGRES_USER signbank_restored &&
+    pg_restore -h postgres -U $POSTGRES_USER -d signbank_restored --no-owner /backups/<year>/<Month>/PG_<db>.<date>.dmp'
+```
+
+On the Postgres 16 server pg_restore reports `unrecognized configuration parameter "transaction_timeout"` once; it is harmless (the setting is new in 17). Compare row counts of the main tables, then point `POSTGRES_DB` at the restored database or rename it.
+
+This was tested on 2026-12-13 against a local copy: every table came back with the same row count.
 
 ---
 
