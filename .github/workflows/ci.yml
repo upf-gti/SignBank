@@ -19,11 +19,29 @@ permissions:
 
 jobs:
   backend:
-    name: Backend build & test
+    name: Backend lint, test & build
     runs-on: ubuntu-latest
+    services:
+      # The e2e suite boots the whole app, which needs a real database.
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: ci
+          POSTGRES_PASSWORD: ci
+          POSTGRES_DB: signbank_ci
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U ci -d signbank_ci"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
     env:
-      # Prisma CLI requires DATABASE_URL at parse time; no DB connection is made in CI.
       DATABASE_URL: postgresql://ci:ci@localhost:5432/signbank_ci?schema=public
+      JWT_SECRET: ci-only-secret-0123456789abcdef0123456789
+      TYPESENSE_HOST: 127.0.0.1
+      TYPESENSE_PORT: '59999'
+      TYPESENSE_API_KEY: ci
     defaults:
       run:
         working-directory: backend
@@ -45,14 +63,23 @@ jobs:
       - name: Generate Prisma client
         run: npx prisma generate
 
+      - name: Lint
+        run: npm run lint:ci
+
       - name: Run unit tests
-        run: npm test -- --ci --passWithNoTests
+        run: npm test -- --ci
 
       - name: Compile
         run: npx nest build
 
+      - name: Apply migrations
+        run: npx prisma migrate deploy
+
+      - name: Run e2e tests (route authorization)
+        run: npm run test:e2e -- --ci
+
   frontend:
-    name: Frontend build
+    name: Frontend lint, type-check, test & build
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -70,6 +97,15 @@ jobs:
 
       - name: Install dependencies
         run: npm ci
+
+      - name: Lint
+        run: npm run lint:ci
+
+      - name: Type-check
+        run: npm run type-check
+
+      - name: Run unit tests
+        run: npm test
 
       - name: Build SPA
         run: |
