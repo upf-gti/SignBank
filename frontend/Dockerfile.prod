@@ -13,7 +13,7 @@ RUN echo "VITE_BASE_URL=${VITE_BASE_URL}" > .env
 RUN yarn
 RUN quasar build
 
-FROM nginx:1.23.1-alpine
+FROM nginx:1.28.0-alpine
 
 RUN mkdir -p /var/cache/nginx \
     && mkdir -p /var/run \
