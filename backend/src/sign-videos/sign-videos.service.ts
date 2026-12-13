@@ -148,7 +148,7 @@ export class SignVideosService {
       }
 
       throw new NotFoundException(`Sign video with ID "${id}" not found`);
-    } catch (error) {
+    } catch {
       throw new NotFoundException(`SignVideo with ID ${id} not found or could not be deleted`);
     }
   }
