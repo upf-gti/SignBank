@@ -9,3 +9,8 @@ nginx/certs
 /package-lock.json
 pnpm-lock.yaml
 **/yarn.lock
+
+# Local files
+.DS_Store
+*.session.sql
+backend/schema.env
