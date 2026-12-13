@@ -13,3 +13,4 @@ RUN quasar build
 FROM nginx:1.23.1
 COPY --from=buildenv app/dist/spa /usr/share/nginx/html
 COPY default.conf /etc/nginx/conf.d/default.conf
+COPY security-headers.conf /etc/nginx/snippets/security-headers.conf
