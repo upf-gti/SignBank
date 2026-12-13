@@ -773,6 +773,12 @@ interface TranslateKeys extends PhonologyTranslateKeys {
   userDeactivated: string;
   userReactivated: string;
   adminOnlyPage: string;
+  editAndResubmit: string;
+  deleteDraft: string;
+  confirmDeleteDraft: string;
+  draftDeleted: string;
+  previouslyDeclined: string;
+  resubmittedAfterDecline: string;
   sessionExpired: string;
   requestAcceptedSuccessfully: string;
   glossNameAlreadyPublished: string;

@@ -25,6 +25,16 @@
       </div>
 
       <template v-else>
+        <q-banner
+          v-if="glossRequest?.status === 'NOT_COMPLETED' && glossRequest?.denyReason"
+          rounded
+          class="bg-orange-1 text-orange-10 q-ma-md full-width"
+        >
+          <template #avatar>
+            <q-icon name="replay" />
+          </template>
+          {{ translate('previouslyDeclined', { reason: glossRequest.denyReason }) }}
+        </q-banner>
         <!-- Gloss Detail Component -->
         <GlossDetailComponent
           v-model:edit-mode="editMode"

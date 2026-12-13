@@ -118,6 +118,14 @@ export const api = {
     getMine: () => 
       apiClient.get<GlossRequest[]>('/gloss-requests/my-requests'),
     
+    // Move a declined request back to draft so it can be fixed and resubmitted
+    reopen: (id: string) =>
+      apiClient.post<GlossRequestDetailResponse>(`/gloss-requests/${id}/reopen`),
+
+    // Delete a draft that was never submitted
+    deleteDraft: (id: string) =>
+      apiClient.delete(`/gloss-requests/${id}`),
+
     // Get a specific request by ID
     get: (id: string) => 
       apiClient.get<GlossRequestDetailResponse>(`/gloss-requests/${id}`),
