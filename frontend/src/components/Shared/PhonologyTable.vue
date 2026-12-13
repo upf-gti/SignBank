@@ -196,7 +196,7 @@
 
 <script setup lang="ts">
 import { ref, computed, watch } from 'vue';
-import translate from 'src/utils/translate';
+import translate, { toDisplayText } from 'src/utils/translate';
 import { usePhonologyOptions, getOptionLabel } from 'src/utils/phonologyOptions';
 import { isMultiHand } from 'src/utils/phonologyHelpers';
 import type { PhonologyData } from 'src/types/models';
@@ -341,7 +341,7 @@ function updateField(field: keyof PhonologyData, value: string | boolean | null)
 function updateBoth(
   dominantField: keyof PhonologyData,
   nonDominantField: keyof PhonologyData,
-  value: string | null,
+  value: string | boolean | null,
 ) {
   localData.value = {
     ...localData.value,
@@ -357,7 +357,7 @@ function updateSharedRow(field: keyof PhonologyData, value: string | boolean | n
 
 function asStringValue(value: unknown): string | null {
   if (value == null || value === '') return null;
-  return String(value);
+  return toDisplayText(value);
 }
 
 function emitUpdate() {

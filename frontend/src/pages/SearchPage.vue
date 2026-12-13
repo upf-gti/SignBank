@@ -107,14 +107,13 @@
 
 
 <script setup lang="ts">
-import { ref, computed, onMounted, onUnmounted } from 'vue';
+import { ref, computed, onMounted } from 'vue';
 import { searchService, type SearchParams, type SearchResponse } from 'src/services/search.service';
 import { useQuasar } from 'quasar';
 import { useRouter } from 'vue-router';
 import SearchFilters from 'src/components/Search/SearchFilters.vue';
 import SearchResults from 'src/components/Search/SearchResults.vue';
 import SearchInput from 'src/components/Search/components/SearchInput.vue';
-import type { PhonologyData } from 'src/types/models';
 import translate from 'src/utils/translate';
 
 // Create a type for filter inputs that allows empty values

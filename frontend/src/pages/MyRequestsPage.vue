@@ -301,7 +301,7 @@ const formatDate = (date: string) => new Date(date).toLocaleDateString();
 
 const goToCreateRequest = (status: string) => {
   if (status === 'not_sent') {
-    $router.push('/my-requests/create');
+    void $router.push('/my-requests/create');
   }
 };
 </script>

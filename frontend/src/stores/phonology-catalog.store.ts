@@ -5,7 +5,8 @@ import { i18n } from 'boot/i18n';
 import type { PhonologyDimension, PhonologySelectOption, PhonologyValue } from 'src/types/phonology-catalog';
 
 function currentLocale(): string {
-  const locale = i18n.global.locale;
+  // With legacy: false the locale is a ref; the generic typing does not express that.
+  const locale = i18n.global.locale as unknown as string | { value: string };
   return typeof locale === 'string' ? locale : locale.value;
 }
 

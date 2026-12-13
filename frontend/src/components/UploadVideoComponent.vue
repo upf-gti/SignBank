@@ -58,7 +58,7 @@
 import { ref } from 'vue';
 import api from 'src/services/api'    
 import translate from 'src/utils/translate';
-import { validateVideoFile, formatFileSize } from 'src/utils/videoValidation';
+import { validateVideoFile } from 'src/utils/videoValidation';
 
 const videoFile = ref<File | null>(null);
 const isUploading = ref(false);
@@ -80,7 +80,7 @@ const handleFileSelect = (file: File | null) => {
         return;
     }
 
-    const validation = validateVideoFile(file, translate);
+    const validation = validateVideoFile(file);
     if (!validation.isValid) {
         errorMessage.value = validation.error || translate('pleaseSelectAValidVideoFile');
         videoFile.value = null;
@@ -98,7 +98,7 @@ const handleDrop = (event: DragEvent) => {
     const droppedFiles = event.dataTransfer?.files;
     if (droppedFiles?.[0]) {
         const file = droppedFiles[0];
-        const validation = validateVideoFile(file, translate);
+        const validation = validateVideoFile(file);
         
         if (validation.isValid) {
             videoFile.value = file;

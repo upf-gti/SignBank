@@ -189,7 +189,7 @@
 </template>
 
 <script setup lang="ts">
-import { Definition, GlossData, DefinitionTranslation } from 'src/types/models';
+import { Definition, GlossData, DefinitionTranslation, Language } from 'src/types/models';
 import translate from 'src/utils/translate';
 import VideoPlayerPopup from 'src/components/VideoPlayerPopup.vue';
 import { ref, computed, onMounted, onUnmounted } from 'vue';
@@ -266,7 +266,7 @@ const saveInlineDefinition = async () => {
     lexicalCategory: 'NOUN',
     definitionTranslations: [],
     isNew: true,
-  } as Definition);
+  });
 
   inlineDefinition.value = { title: '', definition: '' };
 }
@@ -528,12 +528,12 @@ async function saveDefinitionTranslations(definition: Definition, silent = false
       if (dt.id) {
         await api.definitions.updateTranslation(definition.id, dt.id, {
           translation: dt.translation,
-          language: dt.language,
+          language: dt.language as Language,
         })
       } else {
         await api.definitions.createTranslation(definition.id, {
           translation: dt.translation,
-          language: dt.language,
+          language: dt.language as Language,
         })
       }
     } catch (error) {

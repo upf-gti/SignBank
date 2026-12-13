@@ -138,6 +138,7 @@ const resetForm = () => {
     videoDefinitionUrl: '',
     priority: 99,
     glossDataId: props.glossDataId,
+    lexicalCategory: 'NOUN',
     definitionTranslations: [],
     isEditing: true,
     isNew: true,
@@ -149,7 +150,7 @@ const cancel = () => {
   showDialog.value = false;
 };
 
-const createDefinition = async () => {
+const createDefinition = () => {
   if (!isFormValid.value) return;
 
   try {
@@ -163,6 +164,7 @@ const createDefinition = async () => {
       videoDefinitionUrl: definition.value.videoDefinitionUrl || '',
       priority: 0,
       glossDataId: props.glossDataId,
+      lexicalCategory: definition.value.lexicalCategory,
       definitionTranslations: [],
       isEditing: false,
       isNew: true,
@@ -197,7 +199,7 @@ const handleVideoError = (event: Event) => {
 
 // Focus on title input when dialog opens
 const focusTitleInput = () => {
-  nextTick(() => {
+  void nextTick(() => {
     if (titleInput.value) {
       titleInput.value.focus();
     }

@@ -91,14 +91,14 @@ import UploadVideoComponent from 'src/components/UploadVideoComponent.vue';
 import ExampleTranslationsComponent from '../ExampleTranslationsComponent.vue';
 import { getVideoUrl } from 'src/utils/videoUrl';
 
-const props = defineProps<{
+defineProps<{
   example: Example;
   allowEdit: boolean;
   inlineEdit?: boolean;
   hideExampleVideo?: boolean;
 }>();
 
-const emit = defineEmits<{
+defineEmits<{
   (e: 'save', example: Example): void;
   (e: 'delete', example: Example): void;
   (e: 'uploadVideo', example: Example, url: string): void;

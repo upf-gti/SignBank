@@ -116,7 +116,6 @@ import { useQuasar } from 'quasar'
 const $q = useQuasar()
 const userStore = useUserStore()
 const router = useRouter()
-const editGloss = ref(false)
 
 const emit = defineEmits<{
   (e: 'editGloss'): void

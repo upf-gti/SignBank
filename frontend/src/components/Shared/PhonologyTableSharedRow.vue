@@ -66,7 +66,7 @@
 
 <script setup lang="ts">
 import { computed } from 'vue';
-import translate from 'src/utils/translate';
+import translate, { toDisplayText } from 'src/utils/translate';
 import { getOptionLabel, type PhonologySelectOption } from 'src/utils/phonologyOptions';
 
 const props = defineProps<{
@@ -83,7 +83,7 @@ const emit = defineEmits<{
   (e: 'filter', val: string, update: (callback: () => void) => void): void;
 }>();
 
-const stringValue = computed(() => (props.value == null ? '' : String(props.value)));
+const stringValue = computed(() => toDisplayText(props.value));
 const boolValue = computed(() => Boolean(props.value));
 
 const displayValue = computed(() => {
