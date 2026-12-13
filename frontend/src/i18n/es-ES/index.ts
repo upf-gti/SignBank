@@ -206,7 +206,6 @@ const translations: TranslateKeys = {
     failedToDeleteTranslation: 'Error al eliminar la traducción',
     accessDenied: 'Acceso denegado',
     failedToLoadGlossRequest: 'Error al cargar la solicitud de glosa',
-    failedToSaveGloss: 'Error al guardar la glosa',
     failedToSaveCompound: 'Error al guardar la configuración del compuesto',
     failedToSubmitRequest: 'Error al enviar la solicitud',
     failedToDeleteVideo: 'Error al eliminar el vídeo',

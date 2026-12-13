@@ -225,7 +225,6 @@ const translations: TranslateKeys = {
     failedToSaveTranslation: 'No s\'ha pogut desar la traducció',
     failedToDeleteTranslation: 'No s\'ha pogut eliminar la traducció',
     failedToLoadGlossRequest: 'No s\'ha pogut carregar la sol·licitud de glossa',
-    failedToSaveGloss: 'No s\'ha pogut desar la glossa',
     failedToSaveCompound: 'No s\'ha pogut desar la configuració del compost',
     failedToSubmitRequest: 'No s\'ha pogut enviar la sol·licitud de glossa',
     failedToDeleteVideo: 'No s\'ha pogut eliminar el vídeo',

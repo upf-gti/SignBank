@@ -62,7 +62,6 @@
         :gloss-data="glossData"
         :allow-edit="true"
         :constrained-layout="!editMode"
-        @save-gloss="saveGloss"
         @update:gloss-data="updateGlossData"
       />
     </div>
@@ -110,20 +109,6 @@ function getGlossData() {
       }).finally(() => {
         loading.value = false
       })
-  }
-}
-
-const saveGloss = async (updatedGlossData: GlossData) => {
-  try {
-    loading.value = true
-    const response = await api.glossData.editGloss(updatedGlossData.id || '', updatedGlossData)
-    glossData.value = response.data
-    editMode.value = false
-  } catch (err) {
-    console.error(err)
-    error.value = translate('errors.failedToSaveGloss')
-  } finally {
-    loading.value = false
   }
 }
 

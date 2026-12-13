@@ -43,7 +43,6 @@
           :allow-edit="glossRequest?.status === 'NOT_COMPLETED'"
           :request-status="glossRequest?.status"
           :submitting="submitting"
-          @save-gloss="saveGloss"
           @submit-request="submitRequest"
           @update:gloss-data="handleGlossDataUpdate"
         />
@@ -109,26 +108,6 @@ const fetchGlossRequest = async () => {
     loading.value = false;
   }
 };
-
-const saveGloss = async (updatedGlossData: GlossData) => {
-  try {
-    const response = await api.glossData.editGloss(updatedGlossData.id || '', updatedGlossData)
-    glossData.value = response.data
-
-    $q.notify({
-      type: 'positive',
-      message: translate('glossSavedSuccessfully')
-    })
-  } catch (err) {
-    console.error(err)
-    error.value = translate('errors.failedToSaveGloss')
-
-    $q.notify({
-      type: 'negative',
-      message: translate('errors.failedToSaveGloss')
-    })
-  }
-}
 
 const submitRequest = async () => {
   try {

@@ -695,7 +695,6 @@ interface TranslateKeys extends PhonologyTranslateKeys {
     failedToSaveTranslation: string;
     failedToDeleteTranslation: string;
     failedToLoadGlossRequest: string;
-    failedToSaveGloss: string;
     failedToSaveCompound: string;
     failedToSubmitRequest: string;
     failedToDeleteVideo: string;

@@ -220,7 +220,6 @@ const translations: TranslateKeys = {
     failedToSaveTranslation: 'Failed to save translation',
     failedToDeleteTranslation: 'Failed to delete translation',
     failedToLoadGlossRequest: 'Failed to load gloss request',
-    failedToSaveGloss: 'Failed to save gloss',
     failedToSaveCompound: 'Failed to save compound configuration',
     failedToSubmitRequest: 'Failed to submit request',
     failedToDeleteVideo: 'Failed to delete video',
