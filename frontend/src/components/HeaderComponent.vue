@@ -136,7 +136,7 @@
           v-ripple
           clickable
           class="rounded-borders"
-          @click="logout"
+          @click="onLogout"
         >
           <q-item-section avatar>
             <q-icon
@@ -192,6 +192,11 @@ const userStore = useUser()
 const { logout } = useAuthentication()
 const route = useRoute()
 const router = useRouter()
+
+async function onLogout() {
+  logout()
+  await router.push('/')
+}
 const isSidebarOpen = ref(false)
 const openLogin = inject<() => void>('openLogin', () => {})
 
