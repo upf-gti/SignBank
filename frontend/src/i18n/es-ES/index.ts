@@ -317,6 +317,7 @@ const translations: TranslateKeys = {
   reactivateUser: 'Reactivar usuario',
   userDeactivated: 'Usuario desactivado: conserva sus solicitudes pero ya no puede iniciar sesión',
   userReactivated: 'Usuario reactivado',
+  adminOnlyPage: 'Esa página es solo para administradores.',
   sessionExpired: 'Tu sesión ha caducado. Vuelve a iniciar sesión.',
   requestAcceptedSuccessfully: 'Solicitud aceptada correctamente',
   glossNameAlreadyPublished: 'Ya hay {count} glosa(s) publicada(s) con este nombre. ¿Aceptarla igualmente?',

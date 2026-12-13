@@ -244,6 +244,7 @@ const translations: TranslateKeys = {
   reactivateUser: 'Reactivate user',
   userDeactivated: 'User deactivated: they keep their requests but can no longer log in',
   userReactivated: 'User reactivated',
+  adminOnlyPage: 'That page is only for administrators.',
   sessionExpired: 'Your session has expired. Please log in again.',
   requestAcceptedSuccessfully: 'Request accepted successfully',
   glossNameAlreadyPublished: 'There are already {count} published gloss(es) with this name. Accept it anyway?',

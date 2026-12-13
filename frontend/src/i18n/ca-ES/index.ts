@@ -15,6 +15,7 @@ const translations: TranslateKeys = {
   reactivateUser: "Reactiva l'usuari",
   userDeactivated: 'Usuari desactivat: conserva les seves sol·licituds però ja no pot iniciar sessió',
   userReactivated: 'Usuari reactivat',
+  adminOnlyPage: 'Aquesta pàgina és només per a administradors.',
   sessionExpired: 'La sessió ha caducat. Torna a iniciar sessió.',
   requestAcceptedSuccessfully: 'Sol·licitud acceptada correctament',
   glossNameAlreadyPublished: 'Ja hi ha {count} glossa(es) publicada(es) amb aquest nom. Vols acceptar-la igualment?',

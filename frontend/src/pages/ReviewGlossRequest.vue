@@ -89,7 +89,6 @@ import { ref, computed, onMounted } from 'vue';
 import GlossDetailComponent from 'src/components/GlossDetail/GlossDetailComponent.vue';
 import { GlossData, GlossRequest, RequestStatus } from 'src/types/models';
 import api from 'src/services/api';
-import useUserStore from 'src/stores/user.store';
 import { useRouter, useRoute } from 'vue-router';
 import translate from 'src/utils/translate';
 import { useQuasar } from 'quasar';
@@ -97,7 +96,6 @@ import { apiErrorMessage, isConflictError } from 'src/utils/apiError';
 
 const router = useRouter();
 const route = useRoute();
-const userStore = useUserStore();
 const $q = useQuasar();
 
 const loading = ref(true);
@@ -236,12 +234,6 @@ const declineRequest = () => {
 };
 
 onMounted(async () => {
-  if (!userStore.isAdmin) {
-    router.push('/').catch((err) => {
-      console.error(err);
-    });
-    return;
-  }
   await fetchGlossRequest();
 });
 </script>
