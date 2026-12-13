@@ -3,13 +3,22 @@ import { PrismaService } from '../prisma/prisma.service';
 import { GlossDataService } from '../gloss-data/gloss-data.service';
 import { CreateDefinitionDto, UpdateDefinitionDto, UpdateDefinitionTranslationDto, CreateDefinitionTranslationDto } from './dto/definition.dto';
 import { LexicalCategory } from '@prisma/client';
+import { EventEmitter2 } from '@nestjs/event-emitter';
+import { GLOSS_SEARCH_SYNC_EVENT } from '../typesense/types/gloss-index.type';
 
 @Injectable()
 export class DefinitionsService {
   constructor(
     private prisma: PrismaService,
     private glossDataService: GlossDataService,
+    private eventEmitter: EventEmitter2,
   ) {}
+
+  // The index stores the primary definition and the lexical categories, so they
+  // must be reindexed on every definition change (drafts are skipped by the sync).
+  private notifySearchIndex(glossDataId: string) {
+    this.eventEmitter.emit(GLOSS_SEARCH_SYNC_EVENT, { glossDataId });
+  }
 
   async createDefinition(glossDataId: string, data: CreateDefinitionDto) {
     const glossData = await this.prisma.glossData.findUnique({
@@ -35,6 +44,7 @@ export class DefinitionsService {
       },
     });
 
+    this.notifySearchIndex(glossDataId);
     return this.glossDataService.getGlossData(glossDataId);
   }
 
@@ -64,6 +74,7 @@ export class DefinitionsService {
       },
     });
 
+    this.notifySearchIndex(glossDataId);
     return this.glossDataService.getGlossData(glossDataId);
   }
 
@@ -86,6 +97,7 @@ export class DefinitionsService {
       where: { id: definitionId },
     });
 
+    this.notifySearchIndex(glossDataId);
     return this.glossDataService.getGlossData(glossDataId);
   }
 
