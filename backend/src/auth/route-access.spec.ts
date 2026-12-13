@@ -37,6 +37,7 @@ describe('route access', () => {
       'AuthController.login',
       'AuthController.logout',
       'AuthController.refreshTokens',
+      'HealthController.check',
       'VideosController.streamDriveVideo',
     ]);
   });
