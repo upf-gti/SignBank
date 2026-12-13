@@ -63,6 +63,12 @@ describe('GlossRequestsService', () => {
     });
   });
 
+  it('tells admins how many published glosses share the name', async () => {
+    prisma.dictionaryEntry.count.mockResolvedValue(2);
+    await expect(service.getGlossRequest('r1', admin)).resolves.toMatchObject({ samePublishedGlossCount: 2 });
+    await expect(service.getGlossRequest('r1', owner)).resolves.not.toHaveProperty('samePublishedGlossCount');
+  });
+
   describe('review transitions', () => {
     it('accepts a waiting request, links it to the new dictionary entry and reindexes it', async () => {
       const entry = await service.acceptGlossRequest('r1', admin.id);

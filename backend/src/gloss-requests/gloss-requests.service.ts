@@ -99,7 +99,19 @@ export class GlossRequestsService {
     if (!request || (viewer.role !== Role.ADMIN && request.creatorId !== viewer.id)) {
       throw new NotFoundException('Gloss request not found');
     }
-    return flattenPhonologyInTree(request);
+    if (viewer.role !== Role.ADMIN) {
+      return flattenPhonologyInTree(request);
+    }
+
+    // Lets the reviewer notice that accepting would publish a second gloss with the same name.
+    const samePublishedGlossCount = await this.prisma.dictionaryEntry.count({
+      where: {
+        status: GlossStatus.PUBLISHED,
+        glossDataId: { not: request.requestedGlossDataId },
+        glossData: { gloss: { equals: request.requestedGlossData.gloss, mode: 'insensitive' } },
+      },
+    });
+    return { ...flattenPhonologyInTree(request), samePublishedGlossCount };
   }
 
   async createGlossRequest(userId: string, createGlossRequestDto: CreateGlossRequestDto) {
