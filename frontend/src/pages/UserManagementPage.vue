@@ -25,7 +25,10 @@
       :search-query="searchQuery"
       :role-options="roleOptions"
       :current-user="currentUser"
+      :show-inactive="showInactive"
       @update:search-query="searchQuery = $event"
+      @update:show-inactive="onShowInactiveChange"
+      @reactivate-user="reactivateUser($event.id)"
       @change-password="openChangePasswordDialog"
       @delete-user="confirmDeleteUser"
       @update-user-role="updateUserRole"
@@ -82,14 +85,21 @@ const {
   creating,
   deleting,
   changingPassword,
+  showInactive,
   currentUser,
   roleOptions,
   loadUsers,
   updateUserRole,
   createUser,
   deleteUser,
+  reactivateUser,
   changePassword
 } = useUserManagement();
+
+async function onShowInactiveChange(value: boolean) {
+  showInactive.value = value;
+  await loadUsers();
+}
 
 // Dialog states
 const showCreateDialog = ref(false);

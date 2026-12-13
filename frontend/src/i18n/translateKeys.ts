@@ -767,6 +767,11 @@ interface TranslateKeys extends PhonologyTranslateKeys {
   notSent: string;
   sendRequest: string;
   requestSubmittedSuccessfully: string;
+  showInactiveUsers: string;
+  inactive: string;
+  reactivateUser: string;
+  userDeactivated: string;
+  userReactivated: string;
   sessionExpired: string;
   requestAcceptedSuccessfully: string;
   glossNameAlreadyPublished: string;

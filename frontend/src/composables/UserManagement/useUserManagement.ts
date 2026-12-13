@@ -18,6 +18,7 @@ export function useUserManagement() {
   const creating = ref(false);
   const deleting = ref(false);
   const changingPassword = ref(false);
+  const showInactive = ref(false);
 
   // Computed properties
   const currentUser = computed(() => ({
@@ -45,7 +46,7 @@ export function useUserManagement() {
   async function loadUsers() {
     try {
       loading.value = true;
-      const response = await api.users.getAll();
+      const response = await api.users.getAll(showInactive.value);
       users.value = response.data;
     } catch (error) {
       $q.notify({
@@ -105,17 +106,17 @@ export function useUserManagement() {
   async function deleteUser(userId: string) {
     try {
       deleting.value = true;
-      await api.users.delete(userId);
+      const { data } = await api.users.delete(userId);
       $q.notify({
         type: 'positive',
-        message: translate('userDeleted')
+        message: translate(data?.deactivated ? 'userDeactivated' : 'userDeleted')
       });
       await loadUsers();
       return true;
     } catch (error) {
       $q.notify({
         type: 'negative',
-        message: error instanceof Error ? error.message : translate('errorDeletingUser')
+        message: apiErrorMessage(error, translate('errorDeletingUser'))
       });
       return false;
     } finally {
@@ -143,10 +144,20 @@ export function useUserManagement() {
     }
   }
 
+  async function reactivateUser(userId: string) {
+    try {
+      await api.users.setActive(userId, true);
+      $q.notify({ type: 'positive', message: translate('userReactivated') });
+      await loadUsers();
+    } catch (error) {
+      $q.notify({ type: 'negative', message: apiErrorMessage(error, translate('errorUpdatingRole')) });
+    }
+  }
+
   function isLastAdmin(user: User): boolean {
-    if (user.role !== Role.ADMIN) return false;
-    const adminUsers = users.value.filter(u => u.role === Role.ADMIN);
-    return adminUsers.length <= 1;
+    if (user.role !== Role.ADMIN || user.active === false) return false;
+    const activeAdmins = users.value.filter(u => u.role === Role.ADMIN && u.active !== false);
+    return activeAdmins.length <= 1;
   }
 
   return {
@@ -157,6 +168,7 @@ export function useUserManagement() {
     creating,
     deleting,
     changingPassword,
+    showInactive,
     
     // Computed
     currentUser,
@@ -168,6 +180,7 @@ export function useUserManagement() {
     updateUserRole,
     createUser,
     deleteUser,
+    reactivateUser,
     changePassword,
     isLastAdmin
   };

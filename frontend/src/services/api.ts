@@ -203,12 +203,13 @@ export const api = {
   },
   // Users endpoints (admin only)
   users: {
-    getAll: () => apiClient.get('/users'),
+    getAll: (includeInactive = false) => apiClient.get('/users', { params: { includeInactive } }),
+    setActive: (userId: string, active: boolean) => apiClient.patch(`/users/${userId}/active`, { active }),
     create: (data: { username: string; email: string; name: string; lastName: string; password: string; role: 'ADMIN' | 'USER' }) =>
       apiClient.post('/users', data),
     updateRole: (userId: string, role: 'ADMIN' | 'USER') =>
       apiClient.put(`/users/${userId}/role`, { role }),
-    delete: (userId: string) => apiClient.delete(`/users/${userId}`),
+    delete: (userId: string) => apiClient.delete<{ deactivated: boolean }>(`/users/${userId}`),
     changePassword: (userId: string, newPassword: string) =>
       apiClient.put(`/users/${userId}/password`, { newPassword }),
   },
