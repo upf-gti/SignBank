@@ -42,13 +42,14 @@ export class UsersService {
     }
   }
 
-  async getAllUsers() {
+  async getAllUsers(includeInactive = false) {
     const users = await this.userRepository.findAll();
-    // Remove sensitive information before returning
-    return users.map(user => {
-      const { password, accessToken, refreshToken, ...userWithoutSensitiveData } = user;
-      return userWithoutSensitiveData;
-    });
+    return users
+      .filter((user) => includeInactive || user.active)
+      .map(user => {
+        const { password, accessToken, refreshToken, tokenVersion, ...userWithoutSensitiveData } = user;
+        return userWithoutSensitiveData;
+      });
   }
 
   async updateUserRole(userId: string, newRole: Role) {
@@ -58,11 +59,8 @@ export class UsersService {
     }
 
     // If trying to demote an admin to user, check if they're the last admin
-    if (user.role === Role.ADMIN && newRole === Role.USER) {
-      const adminCount = await this.userRepository.countByRole(Role.ADMIN);
-      if (adminCount <= 1) {
-        throw new ForbiddenException('Cannot demote the last admin user');
-      }
+    if (user.role === Role.ADMIN && user.active && newRole === Role.USER) {
+      await this.assertAnotherActiveAdmin('Cannot demote the last admin user');
     }
 
     const updatedUser = await this.userRepository.update(userId, { role: newRole });
@@ -71,26 +69,66 @@ export class UsersService {
     return userWithoutSensitiveData;
   }
 
-  async deleteUser(userId: string) {
+  /**
+   * Users who created or reviewed requests are deactivated instead of deleted, so
+   * their authorship stays on those requests; everyone else is removed.
+   */
+  async deleteUser(userId: string, actingAdminId: string) {
+    const user = await this.findUserToRemove(userId, actingAdminId);
+
+    if (await this.userRepository.hasGlossRequestHistory(userId)) {
+      const deactivated = await this.deactivate(userId);
+      return { ...deactivated, deactivated: true };
+    }
+
+    const deletedUser = await this.userRepository.delete(user.id);
+    this.logger.log(`user deleted user_id=${userId} deleted_by=${actingAdminId}`);
+    const { password, accessToken, refreshToken, tokenVersion, ...userWithoutSensitiveData } = deletedUser;
+    return { ...userWithoutSensitiveData, deactivated: false };
+  }
+
+  async setActive(userId: string, active: boolean, actingAdminId: string) {
+    if (!active) {
+      await this.findUserToRemove(userId, actingAdminId);
+      return this.deactivate(userId);
+    }
+
     const user = await this.userRepository.findById(userId);
     if (!user) {
       throw new NotFoundException('User not found');
     }
-
-    // Prevent deleting the last admin user
-    if (user.role === Role.ADMIN) {
-      const adminCount = await this.userRepository.countByRole(Role.ADMIN);
-      if (adminCount <= 1) {
-        throw new ForbiddenException('Cannot delete the last admin user');
-      }
-    }
-
-    // Instead of actually deleting, we'll mark the user as inactive
-    // For now, we'll just delete the user, but in a real application
-    // you might want to add an 'active' field to the User model
-    const deletedUser = await this.userRepository.delete(userId);
-    const { password, accessToken, refreshToken, ...userWithoutSensitiveData } = deletedUser;
+    const updated = await this.userRepository.update(userId, { active: true });
+    this.logger.log(`user reactivated user_id=${userId} reactivated_by=${actingAdminId}`);
+    const { password, accessToken, refreshToken, tokenVersion, ...userWithoutSensitiveData } = updated;
     return userWithoutSensitiveData;
+  }
+
+  private async findUserToRemove(userId: string, actingAdminId: string) {
+    if (userId === actingAdminId) {
+      throw new ForbiddenException('You cannot remove your own account');
+    }
+    const user = await this.userRepository.findById(userId);
+    if (!user) {
+      throw new NotFoundException('User not found');
+    }
+    if (user.role === Role.ADMIN && user.active) {
+      await this.assertAnotherActiveAdmin('Cannot remove the last admin user');
+    }
+    return user;
+  }
+
+  private async deactivate(userId: string) {
+    const updated = await this.userRepository.update(userId, { active: false });
+    await this.sessions.revokeAll(userId);
+    this.logger.log(`user deactivated user_id=${userId}`);
+    const { password, accessToken, refreshToken, tokenVersion, ...userWithoutSensitiveData } = updated;
+    return userWithoutSensitiveData;
+  }
+
+  private async assertAnotherActiveAdmin(message: string) {
+    if ((await this.userRepository.countActiveAdmins()) <= 1) {
+      throw new ForbiddenException(message);
+    }
   }
 
   async changePassword(userId: string, newPassword: string) {

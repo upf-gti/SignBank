@@ -26,7 +26,7 @@ export class JwtStrategy extends PassportStrategy(Strategy, 'jwt') {
     });
 
     // A bumped tokenVersion (password or role change, forced logout) invalidates older tokens.
-    if (!user || user.tokenVersion !== payload.ver) {
+    if (!user?.active || user.tokenVersion !== payload.ver) {
       throw new UnauthorizedException('Session is no longer valid');
     }
 

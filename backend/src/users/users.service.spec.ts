@@ -1,4 +1,4 @@
-import { ConflictException } from '@nestjs/common';
+import { ConflictException, ForbiddenException } from '@nestjs/common';
 import { Role } from '@prisma/client';
 import { plainToInstance } from 'class-transformer';
 import { validate } from 'class-validator';
@@ -79,5 +79,63 @@ describe('CreateUserDto', () => {
 describe('UsersController', () => {
   it('is restricted to admins', () => {
     expect(Reflect.getMetadata(ROLES_KEY, UsersController)).toEqual([Role.ADMIN]);
+  });
+});
+
+describe('UsersService removal', () => {
+  let repo: any;
+  let sessions: { revokeAll: jest.Mock };
+  let service: UsersService;
+  const row = (overrides: object = {}) => ({
+    id: 'u2', role: Role.USER, active: true, password: 'hash', accessToken: null, refreshToken: null, tokenVersion: 0,
+    ...overrides,
+  });
+
+  beforeEach(() => {
+    repo = {
+      findById: jest.fn().mockResolvedValue(row()),
+      hasGlossRequestHistory: jest.fn().mockResolvedValue(false),
+      countActiveAdmins: jest.fn().mockResolvedValue(2),
+      update: jest.fn().mockImplementation(async (id, data) => row({ id, ...data })),
+      delete: jest.fn().mockImplementation(async (id) => row({ id })),
+    };
+    sessions = { revokeAll: jest.fn() };
+    service = new UsersService(repo, sessions as any);
+  });
+
+  it('deletes a user with no request history', async () => {
+    const result = await service.deleteUser('u2', 'admin-1');
+    expect(repo.delete).toHaveBeenCalledWith('u2');
+    expect(result).toMatchObject({ deactivated: false });
+  });
+
+  it('deactivates a user with request history, ends their sessions and keeps the row', async () => {
+    repo.hasGlossRequestHistory.mockResolvedValue(true);
+
+    const result = await service.deleteUser('u2', 'admin-1');
+
+    expect(repo.delete).not.toHaveBeenCalled();
+    expect(repo.update).toHaveBeenCalledWith('u2', { active: false });
+    expect(sessions.revokeAll).toHaveBeenCalledWith('u2');
+    expect(result).toMatchObject({ deactivated: true, active: false });
+    expect(result).not.toHaveProperty('password');
+  });
+
+  it('never removes or demotes the last active admin', async () => {
+    repo.findById.mockResolvedValue(row({ role: Role.ADMIN }));
+    repo.countActiveAdmins.mockResolvedValue(1);
+
+    await expect(service.deleteUser('u2', 'admin-1')).rejects.toBeInstanceOf(ForbiddenException);
+    await expect(service.setActive('u2', false, 'admin-1')).rejects.toBeInstanceOf(ForbiddenException);
+    await expect(service.updateUserRole('u2', Role.USER)).rejects.toBeInstanceOf(ForbiddenException);
+  });
+
+  it('does not let admins remove their own account', async () => {
+    await expect(service.deleteUser('admin-1', 'admin-1')).rejects.toBeInstanceOf(ForbiddenException);
+  });
+
+  it('reactivates a user', async () => {
+    repo.findById.mockResolvedValue(row({ active: false }));
+    await expect(service.setActive('u2', true, 'admin-1')).resolves.toMatchObject({ active: true });
   });
 });

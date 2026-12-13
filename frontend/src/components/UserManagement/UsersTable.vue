@@ -8,6 +8,11 @@
         <div class="text-h6">
           {{ translate('allUsers') }}
         </div>
+        <q-toggle
+          :model-value="showInactive"
+          :label="translate('showInactiveUsers')"
+          @update:model-value="$emit('update:showInactive', $event)"
+        />
         <q-input
           v-model="searchQueryModel"
           :placeholder="translate('searchUsers')"
@@ -36,6 +41,18 @@
         virtual-scroll
         :pagination="{ rowsPerPage: 0 }"
       >
+        <template #body-cell-username="props">
+          <q-td :props="props">
+            {{ props.row.username }}
+            <q-badge
+              v-if="props.row.active === false"
+              color="grey"
+              class="q-ml-sm"
+              :label="translate('inactive')"
+            />
+          </q-td>
+        </template>
+
         <!-- Role Column -->
         <template #body-cell-role="props">
           <q-td :props="props">
@@ -71,6 +88,17 @@
                 <q-tooltip>{{ translate('changePassword') }}</q-tooltip>
               </q-btn>
               <q-btn
+                v-if="props.row.active === false"
+                icon="restore"
+                color="positive"
+                size="sm"
+                flat
+                @click="$emit('reactivateUser', props.row)"
+              >
+                <q-tooltip>{{ translate('reactivateUser') }}</q-tooltip>
+              </q-btn>
+              <q-btn
+                v-else
                 :icon="'delete'"
                 color="negative"
                 size="sm"
@@ -109,12 +137,15 @@ interface Props {
   searchQuery: string;
   roleOptions: { label: string; value: Role }[];
   currentUser: { id: string; role: Role } | null;
+  showInactive: boolean;
 }
 
 interface Emits {
   (e: 'update:searchQuery', value: string): void;
   (e: 'changePassword', user: User): void;
   (e: 'deleteUser', user: User): void;
+  (e: 'reactivateUser', user: User): void;
+  (e: 'update:showInactive', value: boolean): void;
   (e: 'updateUserRole', userId: string, newRole: Role): void;
 }
 
@@ -140,9 +171,9 @@ const filteredUsers = computed(() => {
 });
 
 function isLastAdmin(user: User): boolean {
-  if (user.role !== Role.ADMIN) return false;
-  const adminUsers = props.users.filter(u => u.role === Role.ADMIN);
-  return adminUsers.length <= 1;
+  if (user.role !== Role.ADMIN || user.active === false) return false;
+  const activeAdmins = props.users.filter(u => u.role === Role.ADMIN && u.active !== false);
+  return activeAdmins.length <= 1;
 }
 
 function updateUserRole(userId: string, newRole: Role) {

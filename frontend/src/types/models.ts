@@ -193,6 +193,7 @@ export interface User {
   lastName: string;
   role: Role;
   createdAt: string;
+  active?: boolean;
 }
 
 export interface GlossRequest {
