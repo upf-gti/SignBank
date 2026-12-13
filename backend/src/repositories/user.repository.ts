@@ -54,6 +54,19 @@ export class UserRepository {
     });
   }
 
+  async countActiveAdmins(): Promise<number> {
+    return this.prisma.user.count({
+      where: { role: Role.ADMIN, active: true },
+    });
+  }
+
+  async hasGlossRequestHistory(userId: string): Promise<boolean> {
+    const count = await this.prisma.glossRequest.count({
+      where: { OR: [{ creatorId: userId }, { acceptedById: userId }, { deniedById: userId }] },
+    });
+    return count > 0;
+  }
+
   async countByRole(role: Role): Promise<number> {
     return this.prisma.user.count({
       where: { role },

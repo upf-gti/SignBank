@@ -138,6 +138,7 @@ model User {
     accessToken      String?
     refreshToken     String?
     tokenVersion     Int            @default(0)
+    active           Boolean        @default(true)
     sessions         Session[]
     glossRequests    GlossRequest[] @relation("Creator")
     acceptedRequests GlossRequest[] @relation("Acceptor")
