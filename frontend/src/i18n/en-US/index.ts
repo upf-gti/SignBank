@@ -239,6 +239,7 @@ const translations: TranslateKeys = {
   },
   sendRequest: 'Send Request',
   requestSubmittedSuccessfully: 'Request submitted successfully',
+  sessionExpired: 'Your session has expired. Please log in again.',
   requestAcceptedSuccessfully: 'Request accepted successfully',
   glossNameAlreadyPublished: 'There are already {count} published gloss(es) with this name. Accept it anyway?',
   requestDeclinedSuccessfully: 'Request declined successfully',

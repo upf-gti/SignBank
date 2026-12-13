@@ -1,5 +1,5 @@
 import { boot } from 'quasar/wrappers';
-import axios, { type AxiosInstance, type AxiosError } from 'axios';
+import axios, { type AxiosInstance, type AxiosError, type InternalAxiosRequestConfig } from 'axios';
 import useUser from 'src/stores/user.store'
 import { useAuthentication } from 'src/hooks/useAuthentication'
 
@@ -27,51 +27,42 @@ api.interceptors.request.use(config => {
   return config;
 });
 
-// Add response interceptor
+// Auth endpoints answer 401 for wrong credentials or a missing session; refreshing would not help.
+const AUTH_ENDPOINTS = ['/auth/login', '/auth/refresh', '/auth/logout'];
+
+type RetriableConfig = InternalAxiosRequestConfig & { _retriedAfterRefresh?: boolean };
+
 api.interceptors.response.use(
   (response) => response,
   async (error: AxiosError) => {
-    const originalRequest = error.config;
+    const originalRequest = error.config as RetriableConfig | undefined;
+    const isAuthEndpoint = AUTH_ENDPOINTS.some((path) => originalRequest?.url?.includes(path));
+
+    if (error.response?.status !== 401 || !originalRequest || isAuthEndpoint) {
+      return Promise.reject(error);
+    }
+
+    const userStore = useUser();
     const auth = useAuthentication();
-
-    // If the error is 401 and we haven't tried to refresh the token yet
-    if (error.response?.status === 401) {
-      // Check if this is the refresh token request
-      if (originalRequest?.url?.includes('/auth/refresh')) {
-        auth.logout();
-        return Promise.reject(new Error('Session expired. Please login again.'));
-      }
-
-      // For other 401s, try refreshing if we haven't already
-      if (!originalRequest?.headers['X-Retry-After-Refresh']) {
-        try {
-          // Try to refresh the token
-          await auth.refreshToken();
-          
-          // Update the original request with the new token
-          if (originalRequest) {
-            originalRequest.headers['X-Retry-After-Refresh'] = 'true';
-            const userStore = useUser();
-            originalRequest.headers.Authorization = `Bearer ${userStore.access_token}`;
-            
-            // Retry the original request
-            return api(originalRequest);
-          }
-        } catch {
-          // If refresh fails, logout the user and reject with a specific error
-          auth.logout();
-          return Promise.reject(new Error('Session expired. Please login again.'));
-        }
-      }
+    if (originalRequest._retriedAfterRefresh || !userStore.isLoggedIn) {
+      auth.expireSession();
+      return Promise.reject(error);
     }
 
-    // If we get a 401 and we've already tried refreshing, or any other error
-    if (error.response?.status === 401) {
-      auth.logout();
-      return Promise.reject(new Error('Session expired. Please login again.'));
+    const sentToken = String(originalRequest.headers.Authorization ?? '').replace(/^Bearer /, '');
+    try {
+      // Another request may already have refreshed while this one was in flight.
+      if (sentToken === userStore.access_token) {
+        await auth.refreshToken();
+      }
+    } catch {
+      auth.expireSession();
+      return Promise.reject(error);
     }
 
-    return Promise.reject(error);
+    originalRequest._retriedAfterRefresh = true;
+    originalRequest.headers.Authorization = `Bearer ${userStore.access_token}`;
+    return api(originalRequest);
   }
 );
 

@@ -2,7 +2,6 @@ import { defineStore } from 'pinia'
 import { Cookies } from 'quasar'
 import { ref, computed } from 'vue'
 import type { User } from 'src/types/models'
-import router from 'src/router'
 
 // Older versions kept tokens in cookies readable by page scripts; remove any leftovers.
 for (const name of ['access_token', 'refresh_token', 'role']) {
@@ -20,13 +19,12 @@ const useUser = defineStore('user', () => {
 
     function setSession(data: { access_token: string, user: Pick<User, 'role'> }) {
         access_token.value = data.access_token
-        role.value = data.user.role as string
+        role.value = data.user.role
     }
 
     function logout() {
         access_token.value = ''
         role.value = ''
-        router.push('/')
     }
 
     return {

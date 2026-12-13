@@ -1,13 +1,17 @@
 import { ref, computed } from 'vue'
+import { Notify } from 'quasar'
 import { api } from 'src/services/api'
 import useUser from 'src/stores/user.store'
-import router from 'src/router'
+import translate from 'src/utils/translate'
+
+// Shared by every caller: refresh tokens rotate on use, so two parallel refreshes
+// would make the second one fail and log the user out.
+let refreshInFlight: Promise<void> | null = null
 
 export function useAuthentication() {
   const userStore = useUser()
   const isLoading = ref(false)
   const error = ref<string | null>(null)
-  const isRefreshing = ref(false)
 
   const isAuthenticated = computed(() => userStore.isLoggedIn)
   const isAdmin = computed(() => userStore.isAdmin)
@@ -15,8 +19,7 @@ export function useAuthentication() {
   // Uses the HttpOnly refresh cookie, if any, to start a session on page load.
   async function restoreSession() {
     try {
-      const { data } = await api.auth.refresh()
-      userStore.setSession(data)
+      await refreshToken()
       return true
     } catch {
       return false
@@ -41,43 +44,36 @@ export function useAuthentication() {
     }
   }
 
-  async function refreshToken() {
-    if (isRefreshing.value) {
-      // If a refresh is already in progress, wait for it
-      return new Promise((resolve) => {
-        const checkRefreshing = setInterval(() => {
-          if (!isRefreshing.value) {
-            clearInterval(checkRefreshing)
-            resolve(true)
-          }
-        }, 100)
-      })
+  function refreshToken(): Promise<void> {
+    if (!refreshInFlight) {
+      refreshInFlight = api.auth
+        .refresh()
+        .then(({ data }) => {
+          userStore.setSession(data)
+        })
+        .finally(() => {
+          refreshInFlight = null
+        })
     }
-
-    try {
-      isRefreshing.value = true
-      const { data } = await api.auth.refresh()
-      userStore.setSession(data)
-      return data
-    } catch (err: any) {
-      error.value = err.response?.data?.message || 'Token refresh failed'
-      userStore.logout()
-      throw err
-    } finally {
-      isRefreshing.value = false
-    }
+    return refreshInFlight
   }
 
   function logout() {
     // Ends the server session and clears the refresh cookie; the local state is cleared regardless.
     void api.auth.logout().catch(() => undefined)
     userStore.logout()
-    router.push('/')
+  }
+
+  function expireSession() {
+    if (!userStore.isLoggedIn) return
+    userStore.logout()
+    Notify.create({ type: 'warning', message: translate('sessionExpired') })
   }
 
   return {
     login,
     logout,
+    expireSession,
     refreshToken,
     restoreSession,
     isLoading,

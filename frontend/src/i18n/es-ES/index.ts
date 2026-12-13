@@ -312,6 +312,7 @@ const translations: TranslateKeys = {
   accept: 'Aceptar',
   reviewRequest: 'Revisar solicitud',
   relationCreatedSuccessfully: 'Relación creada correctamente',
+  sessionExpired: 'Tu sesión ha caducado. Vuelve a iniciar sesión.',
   requestAcceptedSuccessfully: 'Solicitud aceptada correctamente',
   glossNameAlreadyPublished: 'Ya hay {count} glosa(s) publicada(s) con este nombre. ¿Aceptarla igualmente?',
   requestDeclinedSuccessfully: 'Solicitud rechazada correctamente',
