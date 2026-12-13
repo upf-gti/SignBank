@@ -430,16 +430,17 @@ export class TypesenseService implements OnModuleInit {
   async search(searchParameters: {
     q?: string;
     query_by?: string;
+    query_by_weights?: string;
     filter_by?: string;
     facet_by?: string;
-    max_hits?: number;
     page?: number;
     per_page?: number;
     sort_by?: string;
   }) {
     try {
+      const q = searchParameters.q?.trim() || '*';
       const defaultParams = {
-        q: searchParameters.q || '*',
+        q,
         query_by:
           searchParameters.query_by ||
           'gloss,signVideoTitle,description,dominantConfiguration,nonDominantConfiguration,location,handedness,configurationChanges,dominantRelationBetweenArticulators,nonDominantRelationBetweenArticulators,movementRelatedOrientation,orientationRelatedToLocation,orientationChange,contactType,movementType,movementDirection',
@@ -447,11 +448,11 @@ export class TypesenseService implements OnModuleInit {
         facet_by:
           searchParameters.facet_by ||
           'lexicalCategory,dominantConfiguration,nonDominantConfiguration,location,handedness,configurationChanges,dominantRelationBetweenArticulators,nonDominantRelationBetweenArticulators,movementRelatedOrientation,orientationRelatedToLocation,orientationChange,contactType,movementType,movementDirection,repeatedMovement,description,gloss,signVideoTitle',
-        max_hits: searchParameters.max_hits || 100,
+        ...(searchParameters.query_by_weights ? { query_by_weights: searchParameters.query_by_weights } : {}),
         page: searchParameters.page || 1,
         per_page: searchParameters.per_page || 20,
-        sort_by: searchParameters.sort_by || 'gloss:asc',
-        typo_tolerance_threshold: 0,
+        // Best match first when the user typed something; alphabetical when browsing.
+        sort_by: searchParameters.sort_by || (q === '*' ? 'gloss:asc' : '_text_match:desc,gloss:asc'),
         prefix: true,
       };
 
