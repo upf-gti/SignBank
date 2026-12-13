@@ -2,13 +2,21 @@ import { Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { GlossDataService } from '../gloss-data/gloss-data.service';
 import { CreateTranslationDto, UpdateTranslationDto } from './dto/translation.dto';
+import { EventEmitter2 } from '@nestjs/event-emitter';
+import { GLOSS_SEARCH_SYNC_EVENT } from '../typesense/types/gloss-index.type';
 
 @Injectable()
 export class TranslationsService {
   constructor(
     private prisma: PrismaService,
     private glossDataService: GlossDataService,
+    private eventEmitter: EventEmitter2,
   ) {}
+
+  // Gloss translations are searchable, so the gloss must be reindexed after each change.
+  private notifySearchIndex(glossDataId: string) {
+    this.eventEmitter.emit(GLOSS_SEARCH_SYNC_EVENT, { glossDataId });
+  }
 
   async createGlossTranslation(glossDataId: string, data: CreateTranslationDto) {
     const glossData = await this.prisma.glossData.findUnique({
@@ -27,6 +35,7 @@ export class TranslationsService {
       },
     });
 
+    this.notifySearchIndex(glossDataId);
     return this.glossDataService.getGlossData(glossDataId);
   }
 
@@ -48,6 +57,7 @@ export class TranslationsService {
       },
     });
 
+    this.notifySearchIndex(translation.glossDataId);
     return this.glossDataService.getGlossData(translation.glossDataId);
   }
 
@@ -65,6 +75,7 @@ export class TranslationsService {
       where: { id },
     });
 
+    this.notifySearchIndex(translation.glossDataId);
     return this.glossDataService.getGlossData(translation.glossDataId);
   }
 }

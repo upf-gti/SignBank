@@ -5,6 +5,7 @@ import { VIDEOS_COLLECTION_NAME, videosSchema } from './typesense.config';
 import { GlossIndex } from './types/gloss-index.type';
 import {
   GlossStatus,
+  Language,
   Prisma,
 } from '@prisma/client';
 import { compoundPartsInclude } from '../glosses/compound-include';
@@ -38,6 +39,20 @@ const glossIndexInclude = {
 type GlossDataForIndex = Prisma.GlossDataGetPayload<{
   include: typeof glossIndexInclude;
 }>;
+
+// Words in each language a user may type to find the sign.
+function translationFields(glossData: GlossDataForIndex) {
+  const byLanguage = (language: Language) =>
+    glossData.glossTranslations
+      .filter((translation) => translation.language === language)
+      .map((translation) => translation.translation);
+  return {
+    translations: glossData.glossTranslations.map((translation) => translation.translation),
+    translations_ca: byLanguage(Language.CATALAN),
+    translations_es: byLanguage(Language.SPANISH),
+    translations_en: byLanguage(Language.ENGLISH),
+  };
+}
 
 @Injectable()
 export class TypesenseService implements OnModuleInit {
@@ -166,6 +181,7 @@ export class TypesenseService implements OnModuleInit {
         lexicalCategory: primaryDefinition?.lexicalCategory ?? lexicalCategories[0] ?? '',
         lexicalCategories,
         description,
+        ...translationFields(glossData),
         ...toSearchPhonology(videoData),
       };
     }
@@ -188,6 +204,7 @@ export class TypesenseService implements OnModuleInit {
       lexicalCategory: primaryDefinition?.lexicalCategory ?? lexicalCategories[0] ?? '',
       lexicalCategories,
       description,
+      ...translationFields(glossData),
       ...toSearchPhonology(videoData),
     };
   }
@@ -413,16 +430,17 @@ export class TypesenseService implements OnModuleInit {
   async search(searchParameters: {
     q?: string;
     query_by?: string;
+    query_by_weights?: string;
     filter_by?: string;
     facet_by?: string;
-    max_hits?: number;
     page?: number;
     per_page?: number;
     sort_by?: string;
   }) {
     try {
+      const q = searchParameters.q?.trim() || '*';
       const defaultParams = {
-        q: searchParameters.q || '*',
+        q,
         query_by:
           searchParameters.query_by ||
           'gloss,signVideoTitle,description,dominantConfiguration,nonDominantConfiguration,location,handedness,configurationChanges,dominantRelationBetweenArticulators,nonDominantRelationBetweenArticulators,movementRelatedOrientation,orientationRelatedToLocation,orientationChange,contactType,movementType,movementDirection',
@@ -430,11 +448,11 @@ export class TypesenseService implements OnModuleInit {
         facet_by:
           searchParameters.facet_by ||
           'lexicalCategory,dominantConfiguration,nonDominantConfiguration,location,handedness,configurationChanges,dominantRelationBetweenArticulators,nonDominantRelationBetweenArticulators,movementRelatedOrientation,orientationRelatedToLocation,orientationChange,contactType,movementType,movementDirection,repeatedMovement,description,gloss,signVideoTitle',
-        max_hits: searchParameters.max_hits || 100,
+        ...(searchParameters.query_by_weights ? { query_by_weights: searchParameters.query_by_weights } : {}),
         page: searchParameters.page || 1,
         per_page: searchParameters.per_page || 20,
-        sort_by: searchParameters.sort_by || 'gloss:asc',
-        typo_tolerance_threshold: 0,
+        // Best match first when the user typed something; alphabetical when browsing.
+        sort_by: searchParameters.sort_by || (q === '*' ? 'gloss:asc' : '_text_match:desc,gloss:asc'),
         prefix: true,
       };
 

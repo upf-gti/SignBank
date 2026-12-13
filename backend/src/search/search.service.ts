@@ -2,6 +2,28 @@ import { BadRequestException, Injectable, Logger, ServiceUnavailableException } 
 import { TypesenseService } from '../typesense/typesense.service';
 import { SearchQueryDto } from './dto/search.dto';
 
+// Field and weight: the gloss itself first, then its translations, then the rest.
+const SEARCH_FIELDS: [string, number][] = [
+  ['gloss', 10],
+  ['translations_ca', 8],
+  ['translations_es', 8],
+  ['translations_en', 8],
+  ['signVideoTitle', 5],
+  ['description', 3],
+  ['dominantConfiguration', 1],
+  ['nonDominantConfiguration', 1],
+  ['configurationChanges', 1],
+  ['dominantRelationBetweenArticulators', 1],
+  ['nonDominantRelationBetweenArticulators', 1],
+  ['location', 1],
+  ['movementRelatedOrientation', 1],
+  ['orientationRelatedToLocation', 1],
+  ['orientationChange', 1],
+  ['contactType', 1],
+  ['movementType', 1],
+  ['handedness', 1],
+];
+
 @Injectable()
 export class SearchService {
   private readonly logger = new Logger(SearchService.name);
@@ -11,7 +33,8 @@ export class SearchService {
   async search(searchQuery: SearchQueryDto) {
     const searchParameters = {
       q: searchQuery.query,
-      query_by: 'gloss,signVideoTitle,dominantConfiguration,nonDominantConfiguration,configurationChanges,description,dominantRelationBetweenArticulators,nonDominantRelationBetweenArticulators,location,movementRelatedOrientation,orientationRelatedToLocation,orientationChange,contactType,movementType,handedness',
+      query_by: SEARCH_FIELDS.map(([field]) => field).join(','),
+      query_by_weights: SEARCH_FIELDS.map(([, weight]) => weight).join(','),
       filter_by: searchQuery.filter_by,
       facet_by: searchQuery.facet_by,
       page: searchQuery.page,
