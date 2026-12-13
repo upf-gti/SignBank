@@ -1,35 +1,31 @@
 FROM node:20 AS builder
 
 WORKDIR /app
-COPY package*.json ./
-COPY . .
+COPY package.json package-lock.json ./
+RUN npm ci
 
-RUN npm install
-RUN npm run build
+COPY . .
+RUN npx prisma generate && npm run build && npm prune --omit=dev
 
 FROM node:20
 
 WORKDIR /app
 
-RUN mkdir -p /app/uploads && chown -R node:node /app
+RUN groupadd -r appgroup && useradd -r -g appgroup -m appuser && \
+    mkdir -p /app/uploads && chown appuser:appgroup /app /app/uploads
 
-COPY --from=builder /app/dist ./dist
-COPY --from=builder /app/node_modules ./node_modules
-COPY --from=builder /app/package*.json ./
-COPY --from=builder /app/prisma ./prisma
-COPY --from=builder /app/src ./src
-COPY --from=builder /app/docker-entrypoint.sh ./docker-entrypoint.sh
+# Owning files at copy time avoids a chown -R layer that duplicated node_modules.
+COPY --from=builder --chown=appuser:appgroup /app/node_modules ./node_modules
+COPY --from=builder --chown=appuser:appgroup /app/dist ./dist
+COPY --from=builder --chown=appuser:appgroup /app/prisma ./prisma
+COPY --from=builder --chown=appuser:appgroup /app/package.json ./package.json
+COPY --chmod=755 docker-entrypoint.sh ./docker-entrypoint.sh
+RUN sed -i 's/\r$//' /app/docker-entrypoint.sh
 
 ENV NODE_ENV=production
-ENV PORT=443
+ENV PORT=3000
 
-RUN groupadd -r appgroup && useradd -r -g appgroup -m appuser && \
-    chown -R appuser:appgroup /app && \
-    chmod +x /app/docker-entrypoint.sh && \
-    sed -i 's/\r$//' /app/docker-entrypoint.sh
-
-EXPOSE 443
-EXPOSE 9229
+EXPOSE 3000
 
 USER appuser
 

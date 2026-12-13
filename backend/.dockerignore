@@ -1,6 +1,10 @@
-Dockerfile
-    .dockerignore
+Dockerfile*
+.dockerignore
 node_modules
-npm - debug.log
 dist
-    .env
+backups
+uploads
+npm-debug.log
+.env
+*.env
+coverage
