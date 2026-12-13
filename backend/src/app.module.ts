@@ -21,6 +21,7 @@ import { ExampleTranslationsModule } from './example-translations/example-transl
 import { UsersModule } from './users/users.module';
 import { BulkImportModule } from './bulk-import/bulk-import.module';
 import { PhonologyValuesModule } from './phonology-values/phonology-values.module';
+import { HealthModule } from './health/health.module';
 
 @Module({
   imports: [
@@ -41,6 +42,7 @@ import { PhonologyValuesModule } from './phonology-values/phonology-values.modul
     ExampleTranslationsModule,
     UsersModule,
     BulkImportModule,
+    HealthModule,
   ],
   controllers: [AppController],
   providers: [

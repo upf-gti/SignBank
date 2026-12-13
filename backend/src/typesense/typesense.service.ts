@@ -56,6 +56,15 @@ export class TypesenseService implements OnModuleInit {
     });
   }
 
+  async isHealthy(): Promise<boolean> {
+    try {
+      const health = await this.client.health.retrieve();
+      return health.ok === true;
+    } catch {
+      return false;
+    }
+  }
+
   onModuleInit() {
     this.logger.log('Initializing Typesense service...');
     void this.bootstrapTypesense();
