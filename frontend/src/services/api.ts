@@ -19,8 +19,6 @@ export const api = {
     get(id: string): Promise<AxiosResponse<any>> {
       return apiClient.get(`/gloss-data/${id}`)
     },
-    editGloss: (glossDataId: string, data: GlossData) =>
-      apiClient.patch<GlossData>(`/gloss-data/${glossDataId}`, data),
     updateGloss: (glossDataId: string, data: { gloss: string }) =>
       apiClient.patch<GlossData>(`/gloss-data/${glossDataId}/gloss`, data),
     archiveGloss: (glossDataId: string) =>
@@ -91,9 +89,6 @@ export const api = {
     delete: (videoUrl: string): Promise<AxiosResponse<void>> => {
       return apiClient.delete(`/videos/${encodeURIComponent(videoUrl)}`);
     },
-    search(query: string): Promise<AxiosResponse<any>> {
-      return apiClient.get(`/videos/search`, { params: { q: query } })
-    }
   },
   search: {
     search(params: SearchParams): Promise<AxiosResponse<any>> {
@@ -144,8 +139,6 @@ export const api = {
     
     decline: (requestId: string, data: { denyReason: string }) =>
       apiClient.post<GlossRequestResponse>(`/gloss-requests/${requestId}/decline`, data),
-    update: (requestId: string, data: GlossRequest) =>
-      apiClient.put<GlossRequestResponse>(`/gloss-requests/${requestId}`, data),
 
   },
   // Definitions endpoints
