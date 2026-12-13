@@ -14,7 +14,7 @@ describe('JwtStrategy', () => {
   });
 
   it('accepts a token signed for the current token version', async () => {
-    prisma.user.findUnique.mockResolvedValue({ id: 'u1', role: 'USER', tokenVersion: 2, password: 'hash' });
+    prisma.user.findUnique.mockResolvedValue({ id: 'u1', role: 'USER', tokenVersion: 2, active: true, password: 'hash' });
     const user = await strategy.validate({ sub: 'u1', email: 'e', role: 'USER', ver: 2 });
     expect(user).toMatchObject({ id: 'u1' });
     expect(user).not.toHaveProperty('password');
@@ -28,6 +28,11 @@ describe('JwtStrategy', () => {
   it('rejects media cookies used as API tokens', async () => {
     prisma.user.findUnique.mockResolvedValue({ id: 'u1', role: 'USER', tokenVersion: 2 });
     await expect(strategy.validate({ sub: 'u1', ver: 2, typ: 'media' } as any)).rejects.toBeInstanceOf(UnauthorizedException);
+  });
+
+  it('rejects tokens of deactivated users', async () => {
+    prisma.user.findUnique.mockResolvedValue({ id: 'u1', role: 'USER', tokenVersion: 2, active: false });
+    await expect(strategy.validate({ sub: 'u1', email: 'e', role: 'USER', ver: 2 })).rejects.toBeInstanceOf(UnauthorizedException);
   });
 
   it('rejects tokens of deleted users', async () => {

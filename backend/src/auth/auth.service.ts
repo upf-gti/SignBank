@@ -54,7 +54,8 @@ export class AuthService {
       }
     }
 
-    if (!user || !isPasswordValid) {
+    // Deactivated accounts fail like a wrong password, without revealing that they exist.
+    if (!user || !isPasswordValid || !user.active) {
       this.loginAttempts.recordFailure(email);
       this.logger.warn('login failed');
       return null;
@@ -87,7 +88,7 @@ export class AuthService {
 
     const { userId, token } = await this.sessions.rotate(refreshToken);
     const user = await this.users.findById(userId);
-    if (!user) {
+    if (!user?.active) {
       throw new UnauthorizedException('Invalid refresh token');
     }
 
@@ -111,7 +112,7 @@ export class AuthService {
     if (payload.typ !== 'media' || !payload.sub) return false;
 
     const user = await this.users.findById(payload.sub);
-    return !!user && user.tokenVersion === payload.ver;
+    return !!user?.active && user.tokenVersion === payload.ver;
   }
 
   async logout(refreshToken?: string) {

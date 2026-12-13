@@ -9,7 +9,7 @@ describe('AuthService', () => {
   let sessions: { create: jest.Mock; rotate: jest.Mock; revoke: jest.Mock; revokeAll: jest.Mock };
   let jwt: { sign: jest.Mock; verify: jest.Mock };
   let service: AuthService;
-  const user = { id: 'u1', email: 'u1@example.com', username: 'u1', role: 'USER', tokenVersion: 3 } as any;
+  const user = { id: 'u1', email: 'u1@example.com', username: 'u1', role: 'USER', tokenVersion: 3, active: true } as any;
 
   beforeEach(() => {
     users = { findByEmail: jest.fn(), findById: jest.fn() };
@@ -100,6 +100,17 @@ describe('AuthService', () => {
       expect(await service.isValidMediaToken('forged')).toBe(false);
       expect(await service.isValidMediaToken(undefined)).toBe(false);
     });
+  });
+
+  it('rejects a deactivated account even with the right password', async () => {
+    users.findByEmail.mockResolvedValue({ ...user, active: false, password: await argon2.hash('right-password') });
+    expect(await service.validateUser('u1@example.com', 'right-password')).toBeNull();
+  });
+
+  it('refuses to refresh the session of a deactivated account', async () => {
+    sessions.rotate.mockResolvedValue({ userId: 'u1', token: 'n'.repeat(80) });
+    users.findById.mockResolvedValue({ ...user, active: false });
+    await expect(service.refreshTokens('o'.repeat(80))).rejects.toBeInstanceOf(UnauthorizedException);
   });
 
   it('accepts the right password and clears earlier failures', async () => {
