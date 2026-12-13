@@ -182,6 +182,8 @@ When using `docker-compose.dockploy.yaml` (no outer nginx container), publish **
 | `/api/*` | frontend → backend | 3000 (frontend nginx strips `/api`) |
 | `/lscassets/*` | frontend → dufs | 5000 |
 
+Videos need a login too: nginx asks `GET /api/auth/media` (via `auth_request`) before serving `/lscassets`, and the Drive proxy checks the same `sb_media` cookie, which the backend sets at login and refresh.
+
 Do **not** publish the `dufs` service directly (e.g. a Traefik domain with path `/lscassets` → dufs:5000). The frontend nginx is what limits `/lscassets` to GET/HEAD on video files and stops uploaded files from being rendered as pages; a direct route bypasses it.
 
 Do not point `/api` at the frontend without that proxy — nginx `try_files` returns **405** on POST (login). Do not also strip `/api` in Traefik if the domain already goes to the frontend; stripping twice would break routing.
