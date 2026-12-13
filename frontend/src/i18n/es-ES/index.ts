@@ -313,6 +313,7 @@ const translations: TranslateKeys = {
   reviewRequest: 'Revisar solicitud',
   relationCreatedSuccessfully: 'Relación creada correctamente',
   requestAcceptedSuccessfully: 'Solicitud aceptada correctamente',
+  glossNameAlreadyPublished: 'Ya hay {count} glosa(s) publicada(s) con este nombre. ¿Aceptarla igualmente?',
   requestDeclinedSuccessfully: 'Solicitud rechazada correctamente',
   requestSubmittedSuccessfully: 'Solicitud enviada correctamente',
   requestedBy: 'Solicitado por',

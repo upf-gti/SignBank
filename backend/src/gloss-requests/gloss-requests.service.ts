@@ -1,9 +1,9 @@
-import { Injectable, NotFoundException, ForbiddenException, BadRequestException } from '@nestjs/common';
+import { Injectable, NotFoundException, ForbiddenException, BadRequestException, ConflictException } from '@nestjs/common';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { PrismaService } from '../prisma/prisma.service';
 import { CreateGlossRequestDto } from './dto/create-gloss-request.dto';
 import { DeclineGlossRequestDto } from './dto/decline-gloss-request.dto';
-import { GlossStatus, RequestStatus, Role } from '@prisma/client';
+import { GlossStatus, Prisma, RequestStatus, Role } from '@prisma/client';
 import { validateGlossRequest } from '../utils/gloss-validation';
 import { GLOSS_SEARCH_SYNC_EVENT } from '../typesense/types/gloss-index.type';
 import { flattenPhonologyInTree, videoDataPhonologyInclude } from '../phonology-values/phonology-video-data';
@@ -99,7 +99,19 @@ export class GlossRequestsService {
     if (!request || (viewer.role !== Role.ADMIN && request.creatorId !== viewer.id)) {
       throw new NotFoundException('Gloss request not found');
     }
-    return flattenPhonologyInTree(request);
+    if (viewer.role !== Role.ADMIN) {
+      return flattenPhonologyInTree(request);
+    }
+
+    // Lets the reviewer notice that accepting would publish a second gloss with the same name.
+    const samePublishedGlossCount = await this.prisma.dictionaryEntry.count({
+      where: {
+        status: GlossStatus.PUBLISHED,
+        glossDataId: { not: request.requestedGlossDataId },
+        glossData: { gloss: { equals: request.requestedGlossData.gloss, mode: 'insensitive' } },
+      },
+    });
+    return { ...flattenPhonologyInTree(request), samePublishedGlossCount };
   }
 
   async createGlossRequest(userId: string, createGlossRequestDto: CreateGlossRequestDto) {
@@ -121,28 +133,31 @@ export class GlossRequestsService {
   }
 
   async acceptGlossRequest(id: string, userId: string) {
-    return this.prisma.$transaction(async (prisma) => {
-      const updatedRequest = await prisma.glossRequest.update({
-        where: { id },
-        data: {
-          status: RequestStatus.ACCEPTED,
-          acceptedById: userId,
-        },
+    const dictionaryEntry = await this.prisma.$transaction(async (tx) => {
+      const request = await this.claimForReview(tx, id, {
+        status: RequestStatus.ACCEPTED,
+        acceptedById: userId,
       });
 
-      return prisma.dictionaryEntry.create({
+      await tx.glossRequest.update({
+        where: { id },
+        data: { glossId: request.requestedGlossDataId },
+      });
+
+      return tx.dictionaryEntry.create({
         data: {
-          glossDataId: updatedRequest.requestedGlossDataId,
+          glossDataId: request.requestedGlossDataId,
+          glossRequestId: id,
           isCreatedFromRequest: true,
           status: GlossStatus.PUBLISHED,
         },
       });
-    }).then((dictionaryEntry) => {
-      this.eventEmitter.emit(GLOSS_SEARCH_SYNC_EVENT, {
-        glossDataId: dictionaryEntry.glossDataId,
-      });
-      return dictionaryEntry;
     });
+
+    this.eventEmitter.emit(GLOSS_SEARCH_SYNC_EVENT, {
+      glossDataId: dictionaryEntry.glossDataId,
+    });
+    return dictionaryEntry;
   }
 
   async declineGlossRequest(
@@ -150,13 +165,16 @@ export class GlossRequestsService {
     userId: string,
     declineGlossRequestDto: DeclineGlossRequestDto,
   ) {
-    return this.prisma.glossRequest.update({
-      where: { id },
-      data: {
+    await this.prisma.$transaction((tx) =>
+      this.claimForReview(tx, id, {
         status: RequestStatus.DENIED,
         deniedById: userId,
         denyReason: declineGlossRequestDto.denyReason,
-      },
+      }),
+    );
+
+    return this.prisma.glossRequest.findUnique({
+      where: { id },
       include: {
         creator: { select: publicUserSelect },
         deniedBy: { select: publicUserSelect },
@@ -169,6 +187,28 @@ export class GlossRequestsService {
         },
       },
     });
+  }
+
+  // The conditional update makes the status check and the change one atomic
+  // step, so two reviewers acting at once cannot both succeed.
+  private async claimForReview(
+    tx: Prisma.TransactionClient,
+    id: string,
+    data: Prisma.GlossRequestUpdateManyMutationInput & { acceptedById?: string; deniedById?: string },
+  ) {
+    const { count } = await tx.glossRequest.updateMany({
+      where: { id, status: RequestStatus.WAITING_FOR_APPROVAL },
+      data,
+    });
+
+    const request = await tx.glossRequest.findUnique({ where: { id } });
+    if (!request) {
+      throw new NotFoundException('Gloss request not found');
+    }
+    if (count === 0) {
+      throw new ConflictException(`This request is ${request.status} and is no longer waiting for review`);
+    }
+    return request;
   }
 
   async submitGlossRequest(id: string, userId: string) {

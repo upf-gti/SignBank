@@ -11,6 +11,7 @@ const translations: TranslateKeys = {
   sendRequest: 'Enviar sol·licitud',
   requestSubmittedSuccessfully: 'Sol·licitud enviada correctament',
   requestAcceptedSuccessfully: 'Sol·licitud acceptada correctament',
+  glossNameAlreadyPublished: 'Ja hi ha {count} glossa(es) publicada(es) amb aquest nom. Vols acceptar-la igualment?',
   requestDeclinedSuccessfully: 'Sol·licitud rebutjada correctament',
   NOT_COMPLETED: 'No completat',
   WAITING_FOR_APPROVAL: 'En espera d\'aprovació',

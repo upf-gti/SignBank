@@ -240,6 +240,7 @@ const translations: TranslateKeys = {
   sendRequest: 'Send Request',
   requestSubmittedSuccessfully: 'Request submitted successfully',
   requestAcceptedSuccessfully: 'Request accepted successfully',
+  glossNameAlreadyPublished: 'There are already {count} published gloss(es) with this name. Accept it anyway?',
   requestDeclinedSuccessfully: 'Request declined successfully',
   NOT_COMPLETED: 'Not Completed',
   WAITING_FOR_APPROVAL: 'Waiting for Approval',
