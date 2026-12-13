@@ -1,4 +1,5 @@
-import { IsString, IsOptional, ValidateNested, IsEnum, IsNotEmpty, ArrayNotEmpty, IsInt, Min, IsArray } from 'class-validator';
+import { IsString, IsOptional, ValidateNested, IsEnum, IsNotEmpty, ArrayNotEmpty, IsInt, Min, IsArray, MaxLength } from 'class-validator';
+import { TEXT_LIMITS } from '../../config/text-limits';
 import { Type, Transform } from 'class-transformer';
 import { Language, LexicalCategory, RelationType } from '@prisma/client';
 import { VideoDataDto } from '../../sign-videos/dto/video-data.dto';
@@ -156,6 +157,7 @@ export class RelatedGlossDto {
 export class CreateGlossRequestDto {
   @IsString()
   @IsNotEmpty()
+  @MaxLength(TEXT_LIMITS.gloss)
   gloss: string;
 
   // Commented out for initial gloss request creation
