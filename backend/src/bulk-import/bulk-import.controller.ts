@@ -19,7 +19,8 @@ export class BulkImportController {
 
   @Post()
   @UseInterceptors(
-    FilesInterceptor('files', 2000, {
+    // The frontend uploads in batches of at most 100 files to stay under the proxy body limit.
+    FilesInterceptor('files', 100, {
       storage: memoryStorage(),
       limits: { fileSize: 5 * 1024 * 1024 },
     }),

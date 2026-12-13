@@ -17,7 +17,6 @@
           counter
           :max-files="MAX_FILES"
           :max-file-size="MAX_FILE_SIZE"
-          :max-total-size="MAX_TOTAL_SIZE"
           :disable="loading"
           @rejected="onFilesRejected"
         >
@@ -38,6 +37,17 @@
         <div class="text-caption text-grey-7 q-ml-lg">
           {{ translate('bulkImportOverwriteHint') }}
         </div>
+      </q-card-section>
+
+      <q-card-section v-if="progress">
+        <div class="text-caption q-mb-xs">
+          {{ translate('bulkImportProgress', { current: progress.current, total: progress.total }) }}
+        </div>
+        <q-linear-progress
+          :value="progress.current / progress.total"
+          color="primary"
+          rounded
+        />
       </q-card-section>
 
       <q-card-actions align="right">
@@ -128,34 +138,18 @@
 import { computed, onMounted, ref } from 'vue';
 import { useRouter } from 'vue-router';
 import { useQuasar } from 'quasar';
+import { isAxiosError } from 'axios';
 import translate from 'src/utils/translate';
 import { api } from 'src/services/api';
 import useUserStore from 'src/stores/user.store';
-
-interface ImportIssue {
-  gloss: string;
-  fileName: string;
-  field: string;
-  value: string;
-  message: string;
-}
-
-interface ImportDuplicate {
-  gloss: string;
-  fileName: string;
-  existingGlossId: string;
-  reason: string;
-}
-
-interface BulkImportResult {
-  created: number;
-  updated: number;
-  stubsCreated: number;
-  skipped: number;
-  relationsCreated: number;
-  errors: ImportIssue[];
-  duplicates: ImportDuplicate[];
-}
+import { apiErrorMessage } from 'src/utils/apiError';
+import {
+  chunkFiles,
+  emptyImportResult,
+  mergeImportResult,
+  type BulkImportResult,
+  type ImportDuplicate,
+} from 'src/utils/bulkImport';
 
 const router = useRouter();
 const $q = useQuasar();
@@ -163,13 +157,13 @@ const userStore = useUserStore();
 
 const MAX_FILES = 2000;
 const MAX_FILE_SIZE = 5 * 1024 * 1024;
-const MAX_TOTAL_SIZE = 20 * 1024 * 1024;
 
 const files = ref<File[]>([]);
 const overwriteAll = ref(false);
 const loading = ref(false);
 const overwritingGloss = ref<string | null>(null);
 const result = ref<BulkImportResult | null>(null);
+const progress = ref<{ current: number; total: number } | null>(null);
 
 const errorColumns = [
   { name: 'gloss', label: translate('gloss'), field: 'gloss', align: 'left' as const, sortable: true },
@@ -206,34 +200,74 @@ onMounted(() => {
   }
 });
 
+const selectedFiles = (): File[] =>
+  Array.isArray(files.value) ? files.value : files.value ? [files.value] : [];
+
+const uploadErrorMessage = (error: unknown): string => {
+  if (isAxiosError(error) && error.response?.status === 413) {
+    return translate('bulkImportTooLarge');
+  }
+  return apiErrorMessage(error, translate('bulkImportFailed'));
+};
+
+// Sends the files in sequential batches; a failed batch is reported per file and the rest still run.
+const importInBatches = async (
+  selected: File[],
+  overwrite: boolean,
+  overwriteGlosses: string[] = [],
+): Promise<{ total: BulkImportResult; failedBatches: number }> => {
+  const total = emptyImportResult();
+  const batches = chunkFiles(selected);
+  let failedBatches = 0;
+  progress.value = { current: 0, total: batches.length };
+
+  for (const batch of batches) {
+    try {
+      const response = await api.bulkImport.importFitxas(batch, overwrite, overwriteGlosses);
+      mergeImportResult(total, response.data as BulkImportResult);
+    } catch (error) {
+      console.error(error);
+      failedBatches += 1;
+      const message = uploadErrorMessage(error);
+      total.errors.push(
+        ...batch.map((file) => ({ gloss: '', fileName: file.name, field: 'upload', value: '', message })),
+      );
+    }
+    progress.value = { current: progress.value.current + 1, total: batches.length };
+  }
+
+  return { total, failedBatches };
+};
+
 const overwriteDuplicate = async (duplicate: ImportDuplicate) => {
-  const selected = Array.isArray(files.value) ? files.value : files.value ? [files.value] : [];
+  const selected = selectedFiles();
   if (!selected.length || !result.value) return;
 
+  const sourceFiles = selected.filter((file) => file.name === duplicate.fileName);
   overwritingGloss.value = duplicate.gloss;
   try {
-    const response = await api.bulkImport.importFitxas(selected, false, [duplicate.gloss]);
-    const single = response.data as BulkImportResult;
-    result.value.duplicates = result.value.duplicates.filter(
-      (row) => row.gloss !== duplicate.gloss,
+    const { total: single, failedBatches } = await importInBatches(
+      sourceFiles.length ? sourceFiles : selected,
+      false,
+      [duplicate.gloss],
     );
+    if (failedBatches === 0) {
+      result.value.duplicates = result.value.duplicates.filter(
+        (row) => row.gloss !== duplicate.gloss,
+      );
+      result.value.skipped = Math.max(0, result.value.skipped - single.updated);
+    }
     result.value.updated += single.updated;
     result.value.stubsCreated += single.stubsCreated;
     result.value.relationsCreated += single.relationsCreated;
-    result.value.skipped = Math.max(0, result.value.skipped - 1);
     result.value.errors.push(...single.errors);
     $q.notify({
-      type: single.errors.length ? 'warning' : 'positive',
-      message: translate('bulkImportOverwriteOneDone'),
-    });
-  } catch (error) {
-    console.error(error);
-    $q.notify({
-      type: 'negative',
-      message: translate('bulkImportFailed'),
+      type: failedBatches ? 'negative' : single.errors.length ? 'warning' : 'positive',
+      message: failedBatches ? translate('bulkImportFailed') : translate('bulkImportOverwriteOneDone'),
     });
   } finally {
     overwritingGloss.value = null;
+    progress.value = null;
   }
 };
 
@@ -245,39 +279,31 @@ const onFilesRejected = () => {
 };
 
 const runImport = async () => {
-    const selected = Array.isArray(files.value) ? files.value : files.value ? [files.value] : [];
-    if (!selected.length) return;
+  const selected = selectedFiles();
+  if (!selected.length) return;
 
-    const totalSize = selected.reduce((sum, file) => sum + file.size, 0);
-    if (
-      selected.length > MAX_FILES ||
-      selected.some((file) => file.size > MAX_FILE_SIZE) ||
-      totalSize > MAX_TOTAL_SIZE
-    ) {
-      $q.notify({
-        type: 'warning',
-        message: translate('bulkImportLimitsHint'),
-      });
-      return;
-    }
-
-    loading.value = true;
-    result.value = null;
-    try {
-    const response = await api.bulkImport.importFitxas(selected, overwriteAll.value);
-    result.value = response.data;
+  if (selected.length > MAX_FILES || selected.some((file) => file.size > MAX_FILE_SIZE)) {
     $q.notify({
-      type: 'positive',
-      message: translate('bulkImportFinished'),
+      type: 'warning',
+      message: translate('bulkImportLimitsHint'),
     });
-  } catch (error) {
-    console.error(error);
+    return;
+  }
+
+  loading.value = true;
+  result.value = null;
+  try {
+    const { total, failedBatches } = await importInBatches(selected, overwriteAll.value);
+    result.value = total;
     $q.notify({
-      type: 'negative',
-      message: translate('bulkImportFailed'),
+      type: failedBatches ? 'warning' : 'positive',
+      message: failedBatches
+        ? translate('bulkImportPartiallyFailed', { count: failedBatches })
+        : translate('bulkImportFinished'),
     });
   } finally {
     loading.value = false;
+    progress.value = null;
   }
 };
 </script>
