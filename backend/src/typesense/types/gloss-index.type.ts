@@ -11,6 +11,10 @@ export interface GlossIndex {
   lexicalCategory: LexicalCategory | string;
   lexicalCategories: (LexicalCategory | string)[];
   description: string;
+  translations: string[];
+  translations_ca: string[];
+  translations_es: string[];
+  translations_en: string[];
   handedness: string;
   dominantConfiguration: string;
   nonDominantConfiguration: string;

@@ -5,6 +5,7 @@ import { VIDEOS_COLLECTION_NAME, videosSchema } from './typesense.config';
 import { GlossIndex } from './types/gloss-index.type';
 import {
   GlossStatus,
+  Language,
   Prisma,
 } from '@prisma/client';
 import { compoundPartsInclude } from '../glosses/compound-include';
@@ -38,6 +39,20 @@ const glossIndexInclude = {
 type GlossDataForIndex = Prisma.GlossDataGetPayload<{
   include: typeof glossIndexInclude;
 }>;
+
+// Words in each language a user may type to find the sign.
+function translationFields(glossData: GlossDataForIndex) {
+  const byLanguage = (language: Language) =>
+    glossData.glossTranslations
+      .filter((translation) => translation.language === language)
+      .map((translation) => translation.translation);
+  return {
+    translations: glossData.glossTranslations.map((translation) => translation.translation),
+    translations_ca: byLanguage(Language.CATALAN),
+    translations_es: byLanguage(Language.SPANISH),
+    translations_en: byLanguage(Language.ENGLISH),
+  };
+}
 
 @Injectable()
 export class TypesenseService implements OnModuleInit {
@@ -166,6 +181,7 @@ export class TypesenseService implements OnModuleInit {
         lexicalCategory: primaryDefinition?.lexicalCategory ?? lexicalCategories[0] ?? '',
         lexicalCategories,
         description,
+        ...translationFields(glossData),
         ...toSearchPhonology(videoData),
       };
     }
@@ -188,6 +204,7 @@ export class TypesenseService implements OnModuleInit {
       lexicalCategory: primaryDefinition?.lexicalCategory ?? lexicalCategories[0] ?? '',
       lexicalCategories,
       description,
+      ...translationFields(glossData),
       ...toSearchPhonology(videoData),
     };
   }
