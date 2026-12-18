@@ -88,14 +88,15 @@ Two people may open the same gloss. Three mechanisms together keep work from bei
 lost silently.
 
 1. **Presence notice (soft lock).** Opening a gloss for editing registers
-   "Ana is editing", refreshed by a heartbeat every 30 s and expiring after 2 minutes
+   "Ana is editing", refreshed by a heartbeat every 20 s and expiring after 2 minutes
    without one. Other editors see a banner. It informs and does not block: a forgotten
    tab must never lock a gloss.
 2. **Change notice.** While a gloss is open, the editor polls its draft version every
    ~20 s (a single lightweight request). If someone else saved, it shows
    "This gloss was changed by Ana. Reload or Compare". Polling is enough for a small
    team, and SignBank has no WebSocket infrastructure today. Server-sent events can
-   replace it later without changing the API.
+   replace it later without changing the API. While editing, the presence heartbeat
+   returns the same version, so it is still one request.
 3. **Optimistic locking (the guarantee).** Every write includes the draft version the
    client loaded. If the draft changed in between, the backend answers
    `409 Conflict` with the current version. The editor then shows the user's unsaved
