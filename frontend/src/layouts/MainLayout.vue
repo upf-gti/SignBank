@@ -56,4 +56,10 @@ provide('openLogin', openLogin);
 .page-container {
   background: var(--sb-bg);
 }
+
+.page-container :deep(.q-page) {
+  width: 100%;
+  max-width: var(--sb-content-max-width);
+  margin: 0 auto;
+}
 </style>

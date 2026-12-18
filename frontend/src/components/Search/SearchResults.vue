@@ -113,15 +113,9 @@ const totalResults = computed(() => {
   }
 }
 
-@media (min-width: 1024px) and (max-width: 1899px) {
+@media (min-width: 1024px) {
   .search-results-grid {
     grid-template-columns: repeat(3, 1fr);
-  }
-}
-
-@media (min-width: 1900px) {
-  .search-results-grid {
-    grid-template-columns: repeat(4, 1fr);
   }
 }
 </style>
