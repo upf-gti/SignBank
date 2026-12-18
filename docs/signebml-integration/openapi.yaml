@@ -1,0 +1,1876 @@
+openapi: 3.1.0
+info:
+  title: SignBank API for SigneBML
+  version: 0.1.0
+  description: |
+    Target contract between the SignBank backend and the SigneBML editor. The guide
+    with the flows (login, optimistic locking, presence, releases) is api-contract.md.
+    `x-status` marks each operation as existing, changed or new.
+servers:
+  - url: /api
+security:
+  - bearer: []
+
+tags:
+  - name: Auth
+  - name: Catalog
+  - name: Search
+  - name: Glosses
+  - name: Draft content
+  - name: Reviews
+  - name: eBML
+  - name: Media
+  - name: Releases
+  - name: Users
+
+paths:
+  /auth/login:
+    post:
+      tags: [Auth]
+      x-status: existing
+      security: []
+      summary: Log in. Sets the sb_refresh and sb_media cookies.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, password]
+              properties:
+                email: { type: string, format: email }
+                password: { type: string }
+      responses:
+        '201':
+          description: Logged in
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Session' }
+        '401': { $ref: '#/components/responses/Error' }
+        '429': { $ref: '#/components/responses/Error' }
+
+  /auth/refresh:
+    post:
+      tags: [Auth]
+      x-status: existing
+      security: [{ refreshCookie: [] }]
+      summary: New access token from the sb_refresh cookie. Renews both cookies.
+      responses:
+        '201':
+          description: Refreshed
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Session' }
+        '401': { $ref: '#/components/responses/Error' }
+        '429': { $ref: '#/components/responses/Error' }
+
+  /auth/logout:
+    post:
+      tags: [Auth]
+      x-status: existing
+      security: []
+      summary: End the session and clear both cookies
+      responses:
+        '201':
+          description: Logged out
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message: { type: string }
+
+  /auth/verify:
+    get:
+      tags: [Auth]
+      x-status: existing
+      summary: Check the access token and read the role
+      responses:
+        '200':
+          description: Valid
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  valid: { type: boolean }
+                  user:
+                    type: object
+                    properties:
+                      id: { type: string, format: uuid }
+                      email: { type: string }
+                      role: { $ref: '#/components/schemas/Role' }
+        '401': { $ref: '#/components/responses/Error' }
+
+  /phonology-values:
+    get:
+      tags: [Catalog]
+      x-status: existing
+      summary: Phonology catalog
+      parameters:
+        - { name: dimension, in: query, schema: { $ref: '#/components/schemas/PhonologyDimension' } }
+        - { name: includeInactive, in: query, schema: { type: boolean, default: false } }
+        - { name: withUsage, in: query, schema: { type: boolean, default: false } }
+      responses:
+        '200':
+          description: Catalog values
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/PhonologyValue' }
+
+  /search:
+    get:
+      tags: [Search]
+      x-status: changed
+      summary: Full-text and faceted search
+      description: |
+        `index=draft` requires EDITOR or ADMIN. Draft documents add the filterable
+        fields draftStatus, hasPendingChanges, archived and pendingReviews.
+      parameters:
+        - { name: query, in: query, required: true, schema: { type: string, maxLength: 200 }, description: '`*` matches everything' }
+        - { name: index, in: query, schema: { type: string, enum: [published, draft], default: published } }
+        - { name: page, in: query, schema: { type: integer, minimum: 1, maximum: 1000, default: 1 } }
+        - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 100, default: 10 } }
+        - name: filter_by
+          in: query
+          schema: { type: string, maxLength: 2000 }
+          description: "`field:='VALUE'` or `field:=true` clauses joined by ` && `"
+          example: "handedness:='TWO_ASYMMETRIC' && repeatedMovement:=true"
+        - { name: facet_by, in: query, schema: { type: string, maxLength: 1000 }, description: Comma-separated field names }
+      responses:
+        '200':
+          description: Results
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SearchResult' }
+        '400': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '503': { $ref: '#/components/responses/Error' }
+
+  /glosses:
+    post:
+      tags: [Glosses]
+      x-status: new
+      x-roles: [EDITOR, ADMIN]
+      summary: Create an unpublished draft gloss
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [gloss]
+              properties:
+                gloss: { type: string, maxLength: 100 }
+                externalId: { type: string, description: Fitxa id }
+      responses:
+        '201':
+          description: Created
+          headers: { ETag: { $ref: '#/components/headers/ETag' } }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/DraftGloss' }
+        '409': { $ref: '#/components/responses/Error' }
+
+  /glosses/{id}:
+    parameters: [{ $ref: '#/components/parameters/glossId' }]
+    get:
+      tags: [Glosses]
+      x-status: changed
+      summary: Published revision of a gloss
+      description: 404 when the gloss was never published or is archived.
+      responses:
+        '200':
+          description: Published gloss
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Gloss' }
+        '404': { $ref: '#/components/responses/Error' }
+    delete:
+      tags: [Glosses]
+      x-status: new
+      x-roles: [EDITOR, ADMIN]
+      summary: Delete a gloss that was never published
+      parameters: [{ $ref: '#/components/parameters/ifMatch' }]
+      responses:
+        '204': { description: Deleted }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '428': { $ref: '#/components/responses/Error' }
+
+  /glosses/{id}/draft:
+    parameters: [{ $ref: '#/components/parameters/glossId' }]
+    get:
+      tags: [Glosses]
+      x-status: new
+      x-roles: [EDITOR, ADMIN]
+      summary: Current draft with metadata, reviews and stored eBML
+      responses:
+        '200':
+          description: Draft
+          headers: { ETag: { $ref: '#/components/headers/ETag' } }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/DraftGloss' }
+        '404': { $ref: '#/components/responses/Error' }
+    patch:
+      tags: [Glosses]
+      x-status: new
+      x-roles: [EDITOR, ADMIN]
+      summary: Mark ready, back to draft, archive or unarchive
+      description: Archiving and unarchiving take effect in the next release.
+      parameters: [{ $ref: '#/components/parameters/ifMatch' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              minProperties: 1
+              properties:
+                status: { $ref: '#/components/schemas/DraftStatus' }
+                archived: { type: boolean }
+      responses:
+        '200': { $ref: '#/components/responses/DraftStatusOk' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '428': { $ref: '#/components/responses/Error' }
+
+  /glosses/{id}/draft/status:
+    parameters: [{ $ref: '#/components/parameters/glossId' }]
+    get:
+      tags: [Glosses]
+      x-status: new
+      x-roles: [EDITOR, ADMIN]
+      summary: Lightweight poll for changes, every 20 s while viewing
+      responses:
+        '200': { $ref: '#/components/responses/DraftStatusOk' }
+
+  /glosses/{id}/draft/discard:
+    parameters: [{ $ref: '#/components/parameters/glossId' }]
+    post:
+      tags: [Glosses]
+      x-status: new
+      x-roles: [EDITOR, ADMIN]
+      summary: Reset the draft to the published revision
+      parameters: [{ $ref: '#/components/parameters/ifMatch' }]
+      responses:
+        '200':
+          description: Draft reset
+          headers: { ETag: { $ref: '#/components/headers/ETag' } }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/DraftGloss' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '428': { $ref: '#/components/responses/Error' }
+
+  /glosses/{id}/presence:
+    parameters: [{ $ref: '#/components/parameters/glossId' }]
+    put:
+      tags: [Glosses]
+      x-status: new
+      x-roles: [EDITOR, ADMIN]
+      summary: Heartbeat every 20 s while editing. Expires after 2 minutes.
+      responses:
+        '200': { $ref: '#/components/responses/DraftStatusOk' }
+    delete:
+      tags: [Glosses]
+      x-status: new
+      x-roles: [EDITOR, ADMIN]
+      summary: Stop editing
+      responses:
+        '204': { description: Removed }
+
+  /glosses/{id}/diff:
+    parameters: [{ $ref: '#/components/parameters/glossId' }]
+    get:
+      tags: [Glosses]
+      x-status: new
+      x-roles: [EDITOR, ADMIN]
+      summary: Differences between draft and published revision
+      responses:
+        '200':
+          description: Differences
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/GlossDiff' }
+
+  /glosses/{id}/revisions:
+    parameters: [{ $ref: '#/components/parameters/glossId' }]
+    get:
+      tags: [Glosses]
+      x-status: new
+      x-roles: [EDITOR, ADMIN]
+      summary: Published revisions, newest first
+      responses:
+        '200':
+          description: Revisions
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/RevisionSummary' }
+
+  /glosses/{id}/revisions/{version}:
+    parameters:
+      - { $ref: '#/components/parameters/glossId' }
+      - { name: version, in: path, required: true, schema: { type: integer, minimum: 1 } }
+    get:
+      tags: [Glosses]
+      x-status: new
+      x-roles: [EDITOR, ADMIN]
+      summary: One published revision
+      responses:
+        '200':
+          description: Revision
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - { $ref: '#/components/schemas/RevisionSummary' }
+                  - type: object
+                    properties:
+                      content: { $ref: '#/components/schemas/Gloss' }
+        '404': { $ref: '#/components/responses/Error' }
+
+  /glosses/{id}/revisions/{version}/restore:
+    parameters:
+      - { $ref: '#/components/parameters/glossId' }
+      - { name: version, in: path, required: true, schema: { type: integer, minimum: 1 } }
+    post:
+      tags: [Releases]
+      x-status: new
+      x-roles: [ADMIN]
+      summary: Republish an older revision of one gloss as a new release
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                notes: { type: string }
+      responses:
+        '201':
+          description: Release created
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Release' }
+
+  /glosses/{id}/ebml:
+    parameters: [{ $ref: '#/components/parameters/glossId' }]
+    get:
+      tags: [eBML]
+      x-status: new
+      x-roles: [EDITOR, ADMIN]
+      summary: Generated and stored eBML, one segment per sign video or compound part
+      parameters:
+        - { name: source, in: query, schema: { type: string, enum: [draft, published], default: draft } }
+      responses:
+        '200':
+          description: eBML
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  segments:
+                    type: array
+                    items: { $ref: '#/components/schemas/EbmlSegment' }
+        '404': { $ref: '#/components/responses/Error' }
+        '502': { $ref: '#/components/responses/Error' }
+
+  /gloss-data/{id}:
+    parameters: [{ $ref: '#/components/parameters/glossId' }]
+    patch:
+      tags: [Draft content]
+      x-status: new
+      x-roles: [EDITOR, ADMIN]
+      summary: Edit gloss-level fields. Only the fields sent change.
+      parameters: [{ $ref: '#/components/parameters/ifMatch' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/GlossFieldsInput' }
+      responses:
+        '200': { $ref: '#/components/responses/DraftWriteOk' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '428': { $ref: '#/components/responses/Error' }
+
+  /gloss-data/{id}/gloss:
+    parameters: [{ $ref: '#/components/parameters/glossId' }]
+    patch:
+      tags: [Draft content]
+      x-status: changed
+      x-roles: [EDITOR, ADMIN]
+      summary: Rename the gloss
+      parameters: [{ $ref: '#/components/parameters/ifMatch' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [gloss]
+              properties:
+                gloss: { type: string, maxLength: 100 }
+      responses:
+        '200': { $ref: '#/components/responses/DraftWriteOk' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '428': { $ref: '#/components/responses/Error' }
+
+  /gloss-data/{id}/key-signs:
+    parameters: [{ $ref: '#/components/parameters/glossId' }]
+    put:
+      tags: [Draft content]
+      x-status: new
+      x-roles: [EDITOR, ADMIN]
+      summary: Replace the key sign groups
+      parameters: [{ $ref: '#/components/parameters/ifMatch' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [groups]
+              properties:
+                groups:
+                  type: array
+                  items: { $ref: '#/components/schemas/KeySignGroup' }
+      responses:
+        '200': { $ref: '#/components/responses/DraftWriteOk' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '428': { $ref: '#/components/responses/Error' }
+
+  /gloss-data/{id}/morphology:
+    parameters: [{ $ref: '#/components/parameters/glossId' }]
+    put:
+      tags: [Draft content]
+      x-status: new
+      x-roles: [EDITOR, ADMIN]
+      summary: Replace simultaneous and abbreviated morphemes
+      parameters: [{ $ref: '#/components/parameters/ifMatch' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [simultaneous, abbreviated]
+              properties:
+                simultaneous:
+                  type: array
+                  items: { $ref: '#/components/schemas/SimultaneousMorpheme' }
+                abbreviated:
+                  type: array
+                  items: { $ref: '#/components/schemas/AbbreviatedMorpheme' }
+      responses:
+        '200': { $ref: '#/components/responses/DraftWriteOk' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '428': { $ref: '#/components/responses/Error' }
+
+  /gloss-data/{id}/compound:
+    parameters: [{ $ref: '#/components/parameters/glossId' }]
+    put:
+      tags: [Draft content]
+      x-status: changed
+      x-roles: [EDITOR, ADMIN]
+      summary: Replace compound flag, iconicity and parts
+      parameters: [{ $ref: '#/components/parameters/ifMatch' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CompoundInput' }
+      responses:
+        '200': { $ref: '#/components/responses/DraftWriteOk' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '428': { $ref: '#/components/responses/Error' }
+
+  /translations/gloss/{glossDataId}:
+    parameters: [{ $ref: '#/components/parameters/glossDataId' }]
+    post:
+      tags: [Draft content]
+      x-status: changed
+      x-roles: [EDITOR, ADMIN]
+      summary: Add a gloss translation
+      parameters: [{ $ref: '#/components/parameters/ifMatch' }]
+      requestBody: { $ref: '#/components/requestBodies/Translation' }
+      responses:
+        '201': { $ref: '#/components/responses/DraftWriteOk' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '428': { $ref: '#/components/responses/Error' }
+
+  /translations/{id}:
+    parameters: [{ $ref: '#/components/parameters/childId' }]
+    put:
+      tags: [Draft content]
+      x-status: changed
+      x-roles: [EDITOR, ADMIN]
+      summary: Edit a gloss translation
+      parameters: [{ $ref: '#/components/parameters/ifMatch' }]
+      requestBody: { $ref: '#/components/requestBodies/Translation' }
+      responses:
+        '200': { $ref: '#/components/responses/DraftWriteOk' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '428': { $ref: '#/components/responses/Error' }
+    delete:
+      tags: [Draft content]
+      x-status: changed
+      x-roles: [EDITOR, ADMIN]
+      summary: Delete a gloss translation
+      parameters: [{ $ref: '#/components/parameters/ifMatch' }]
+      responses:
+        '200': { $ref: '#/components/responses/DraftWriteOk' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '428': { $ref: '#/components/responses/Error' }
+
+  /definitions/gloss/{glossDataId}:
+    parameters: [{ $ref: '#/components/parameters/glossDataId' }]
+    post:
+      tags: [Draft content]
+      x-status: changed
+      x-roles: [EDITOR, ADMIN]
+      summary: Add a definition
+      parameters: [{ $ref: '#/components/parameters/ifMatch' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - { $ref: '#/components/schemas/DefinitionInput' }
+                - { required: [definition] }
+      responses:
+        '201': { $ref: '#/components/responses/DraftWriteOk' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '428': { $ref: '#/components/responses/Error' }
+
+  /definitions/gloss/{glossDataId}/{definitionId}:
+    parameters:
+      - { $ref: '#/components/parameters/glossDataId' }
+      - { name: definitionId, in: path, required: true, schema: { type: string, format: uuid } }
+    put:
+      tags: [Draft content]
+      x-status: changed
+      x-roles: [EDITOR, ADMIN]
+      summary: Edit a definition
+      parameters: [{ $ref: '#/components/parameters/ifMatch' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/DefinitionInput' }
+      responses:
+        '200': { $ref: '#/components/responses/DraftWriteOk' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '428': { $ref: '#/components/responses/Error' }
+    delete:
+      tags: [Draft content]
+      x-status: changed
+      x-roles: [EDITOR, ADMIN]
+      summary: Delete a definition
+      parameters: [{ $ref: '#/components/parameters/ifMatch' }]
+      responses:
+        '200': { $ref: '#/components/responses/DraftWriteOk' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '428': { $ref: '#/components/responses/Error' }
+
+  /definitions/gloss/{glossDataId}/{definitionId}/video:
+    parameters:
+      - { $ref: '#/components/parameters/glossDataId' }
+      - { name: definitionId, in: path, required: true, schema: { type: string, format: uuid } }
+    delete:
+      tags: [Draft content]
+      x-status: changed
+      x-roles: [EDITOR, ADMIN]
+      summary: Unlink the definition video. The file is kept while a revision uses it.
+      parameters: [{ $ref: '#/components/parameters/ifMatch' }]
+      responses:
+        '200': { $ref: '#/components/responses/DraftWriteOk' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '428': { $ref: '#/components/responses/Error' }
+
+  /definitions/{definitionId}/translations:
+    parameters: [{ name: definitionId, in: path, required: true, schema: { type: string, format: uuid } }]
+    post:
+      tags: [Draft content]
+      x-status: changed
+      x-roles: [EDITOR, ADMIN]
+      summary: Add a definition translation
+      parameters: [{ $ref: '#/components/parameters/ifMatch' }]
+      requestBody: { $ref: '#/components/requestBodies/Translation' }
+      responses:
+        '201': { $ref: '#/components/responses/DraftWriteOk' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '428': { $ref: '#/components/responses/Error' }
+
+  /definitions/{definitionId}/translations/{translationId}:
+    parameters:
+      - { name: definitionId, in: path, required: true, schema: { type: string, format: uuid } }
+      - { name: translationId, in: path, required: true, schema: { type: string, format: uuid } }
+    put:
+      tags: [Draft content]
+      x-status: changed
+      x-roles: [EDITOR, ADMIN]
+      summary: Edit a definition translation
+      parameters: [{ $ref: '#/components/parameters/ifMatch' }]
+      requestBody: { $ref: '#/components/requestBodies/Translation' }
+      responses:
+        '200': { $ref: '#/components/responses/DraftWriteOk' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '428': { $ref: '#/components/responses/Error' }
+    delete:
+      tags: [Draft content]
+      x-status: changed
+      x-roles: [EDITOR, ADMIN]
+      summary: Delete a definition translation
+      parameters: [{ $ref: '#/components/parameters/ifMatch' }]
+      responses:
+        '200': { $ref: '#/components/responses/DraftWriteOk' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '428': { $ref: '#/components/responses/Error' }
+
+  /examples/gloss/{glossDataId}:
+    parameters: [{ $ref: '#/components/parameters/glossDataId' }]
+    post:
+      tags: [Draft content]
+      x-status: changed
+      x-roles: [EDITOR, ADMIN]
+      summary: Add an example
+      parameters: [{ $ref: '#/components/parameters/ifMatch' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - { $ref: '#/components/schemas/ExampleInput' }
+                - { required: [example] }
+      responses:
+        '201': { $ref: '#/components/responses/DraftWriteOk' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '428': { $ref: '#/components/responses/Error' }
+
+  /examples/{id}:
+    parameters: [{ $ref: '#/components/parameters/childId' }]
+    put:
+      tags: [Draft content]
+      x-status: changed
+      x-roles: [EDITOR, ADMIN]
+      summary: Edit an example
+      parameters: [{ $ref: '#/components/parameters/ifMatch' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ExampleInput' }
+      responses:
+        '200': { $ref: '#/components/responses/DraftWriteOk' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '428': { $ref: '#/components/responses/Error' }
+    delete:
+      tags: [Draft content]
+      x-status: changed
+      x-roles: [EDITOR, ADMIN]
+      summary: Delete an example
+      parameters: [{ $ref: '#/components/parameters/ifMatch' }]
+      responses:
+        '200': { $ref: '#/components/responses/DraftWriteOk' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '428': { $ref: '#/components/responses/Error' }
+
+  /examples/{id}/video:
+    parameters: [{ $ref: '#/components/parameters/childId' }]
+    delete:
+      tags: [Draft content]
+      x-status: changed
+      x-roles: [EDITOR, ADMIN]
+      summary: Unlink the example video. The file is kept while a revision uses it.
+      parameters: [{ $ref: '#/components/parameters/ifMatch' }]
+      responses:
+        '200': { $ref: '#/components/responses/DraftWriteOk' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '428': { $ref: '#/components/responses/Error' }
+
+  /examples/{exampleId}/translations:
+    parameters: [{ name: exampleId, in: path, required: true, schema: { type: string, format: uuid } }]
+    post:
+      tags: [Draft content]
+      x-status: changed
+      x-roles: [EDITOR, ADMIN]
+      summary: Add an example translation. Moved from POST /example-translations/{exampleId}.
+      parameters: [{ $ref: '#/components/parameters/ifMatch' }]
+      requestBody: { $ref: '#/components/requestBodies/Translation' }
+      responses:
+        '201': { $ref: '#/components/responses/DraftWriteOk' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '428': { $ref: '#/components/responses/Error' }
+
+  /example-translations/{id}:
+    parameters: [{ $ref: '#/components/parameters/childId' }]
+    put:
+      tags: [Draft content]
+      x-status: changed
+      x-roles: [EDITOR, ADMIN]
+      summary: Edit an example translation
+      parameters: [{ $ref: '#/components/parameters/ifMatch' }]
+      requestBody: { $ref: '#/components/requestBodies/Translation' }
+      responses:
+        '200': { $ref: '#/components/responses/DraftWriteOk' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '428': { $ref: '#/components/responses/Error' }
+    delete:
+      tags: [Draft content]
+      x-status: changed
+      x-roles: [EDITOR, ADMIN]
+      summary: Delete an example translation
+      parameters: [{ $ref: '#/components/parameters/ifMatch' }]
+      responses:
+        '200': { $ref: '#/components/responses/DraftWriteOk' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '428': { $ref: '#/components/responses/Error' }
+
+  /sign-videos:
+    post:
+      tags: [Draft content]
+      x-status: changed
+      x-roles: [EDITOR, ADMIN]
+      summary: Add a sign video (camera angles and phonology) to a gloss
+      parameters: [{ $ref: '#/components/parameters/ifMatch' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - { $ref: '#/components/schemas/SignVideoInput' }
+                - type: object
+                  required: [glossDataId]
+                  properties:
+                    glossDataId: { type: string, format: uuid }
+      responses:
+        '201': { $ref: '#/components/responses/DraftWriteOk' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '428': { $ref: '#/components/responses/Error' }
+
+  /sign-videos/{id}:
+    parameters: [{ $ref: '#/components/parameters/childId' }]
+    put:
+      tags: [Draft content]
+      x-status: changed
+      x-roles: [EDITOR, ADMIN]
+      summary: Replace a sign video's title, angles and phonology
+      parameters: [{ $ref: '#/components/parameters/ifMatch' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/SignVideoInput' }
+      responses:
+        '200': { $ref: '#/components/responses/DraftWriteOk' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '428': { $ref: '#/components/responses/Error' }
+    delete:
+      tags: [Draft content]
+      x-status: changed
+      x-roles: [EDITOR, ADMIN]
+      summary: Delete a sign video
+      parameters: [{ $ref: '#/components/parameters/ifMatch' }]
+      responses:
+        '200': { $ref: '#/components/responses/DraftWriteOk' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '428': { $ref: '#/components/responses/Error' }
+
+  /gloss-data/{glossDataId}/sign-videos/reorder:
+    parameters: [{ $ref: '#/components/parameters/glossDataId' }]
+    post:
+      tags: [Draft content]
+      x-status: changed
+      x-roles: [EDITOR, ADMIN]
+      summary: Reorder the sign videos of a gloss
+      parameters: [{ $ref: '#/components/parameters/ifMatch' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [signVideoIds]
+              properties:
+                signVideoIds: { type: array, maxItems: 200, items: { type: string, format: uuid } }
+      responses:
+        '201': { $ref: '#/components/responses/DraftWriteOk' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '428': { $ref: '#/components/responses/Error' }
+
+  /gloss-data/sign-videos/{signVideoId}/videos/reorder:
+    parameters: [{ name: signVideoId, in: path, required: true, schema: { type: string, format: uuid } }]
+    post:
+      tags: [Draft content]
+      x-status: changed
+      x-roles: [EDITOR, ADMIN]
+      summary: Reorder the camera angles of a sign video
+      parameters: [{ $ref: '#/components/parameters/ifMatch' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [videoIds]
+              properties:
+                videoIds: { type: array, maxItems: 200, items: { type: string, format: uuid } }
+      responses:
+        '201': { $ref: '#/components/responses/DraftWriteOk' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '428': { $ref: '#/components/responses/Error' }
+
+  /gloss-data/{id}/relations:
+    parameters: [{ $ref: '#/components/parameters/glossId' }]
+    post:
+      tags: [Draft content]
+      x-status: changed
+      x-roles: [EDITOR, ADMIN]
+      summary: Add a relation to another gloss
+      parameters: [{ $ref: '#/components/parameters/ifMatch' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [targetGlossId, relationType]
+              properties:
+                targetGlossId: { type: string, format: uuid }
+                relationType: { $ref: '#/components/schemas/RelationType' }
+      responses:
+        '201': { $ref: '#/components/responses/DraftWriteOk' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '428': { $ref: '#/components/responses/Error' }
+
+  /gloss-data/relations/{relationId}:
+    parameters: [{ name: relationId, in: path, required: true, schema: { type: string, format: uuid } }]
+    patch:
+      tags: [Draft content]
+      x-status: changed
+      x-roles: [EDITOR, ADMIN]
+      summary: Change a relation type
+      parameters: [{ $ref: '#/components/parameters/ifMatch' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [relationType]
+              properties:
+                relationType: { $ref: '#/components/schemas/RelationType' }
+      responses:
+        '200': { $ref: '#/components/responses/DraftWriteOk' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '428': { $ref: '#/components/responses/Error' }
+    delete:
+      tags: [Draft content]
+      x-status: changed
+      x-roles: [EDITOR, ADMIN]
+      summary: Delete a relation
+      parameters: [{ $ref: '#/components/parameters/ifMatch' }]
+      responses:
+        '200': { $ref: '#/components/responses/DraftWriteOk' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '428': { $ref: '#/components/responses/Error' }
+
+  /gloss-data/{id}/minimal-pairs:
+    parameters: [{ $ref: '#/components/parameters/glossId' }]
+    post:
+      tags: [Draft content]
+      x-status: changed
+      x-roles: [EDITOR, ADMIN]
+      summary: Add a minimal pair
+      parameters: [{ $ref: '#/components/parameters/ifMatch' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [targetGlossId, distinction]
+              properties:
+                targetGlossId: { type: string, format: uuid }
+                distinction: { type: string, maxLength: 500 }
+      responses:
+        '201': { $ref: '#/components/responses/DraftWriteOk' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '428': { $ref: '#/components/responses/Error' }
+
+  /gloss-data/minimal-pairs/{pairId}:
+    parameters: [{ name: pairId, in: path, required: true, schema: { type: string, format: uuid } }]
+    patch:
+      tags: [Draft content]
+      x-status: changed
+      x-roles: [EDITOR, ADMIN]
+      summary: Change the distinguishing feature
+      parameters: [{ $ref: '#/components/parameters/ifMatch' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [distinction]
+              properties:
+                distinction: { type: string, maxLength: 500 }
+      responses:
+        '200': { $ref: '#/components/responses/DraftWriteOk' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '428': { $ref: '#/components/responses/Error' }
+    delete:
+      tags: [Draft content]
+      x-status: changed
+      x-roles: [EDITOR, ADMIN]
+      summary: Delete a minimal pair
+      parameters: [{ $ref: '#/components/parameters/ifMatch' }]
+      responses:
+        '200': { $ref: '#/components/responses/DraftWriteOk' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '428': { $ref: '#/components/responses/Error' }
+
+  /video-data/{videoDataId}/ebml:
+    parameters: [{ $ref: '#/components/parameters/videoDataId' }]
+    put:
+      tags: [eBML]
+      x-status: new
+      x-roles: [EDITOR, ADMIN]
+      summary: Save hand-corrected eBML, or null to use the generated one
+      parameters: [{ $ref: '#/components/parameters/ifMatch' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [ebml]
+              properties:
+                ebml:
+                  oneOf:
+                    - { $ref: '#/components/schemas/Ebml' }
+                    - { type: 'null' }
+      responses:
+        '200': { $ref: '#/components/responses/DraftWriteOk' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '428': { $ref: '#/components/responses/Error' }
+
+  /video-data/{videoDataId}/reviews/{field}:
+    parameters:
+      - { $ref: '#/components/parameters/videoDataId' }
+      - { name: field, in: path, required: true, schema: { $ref: '#/components/schemas/PhonologyField' } }
+    put:
+      tags: [Reviews]
+      x-status: new
+      x-roles: [EDITOR, ADMIN]
+      summary: Save the review of one phonology field. No If-Match, last save wins.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [status]
+              properties:
+                status: { $ref: '#/components/schemas/ReviewStatus' }
+                notes: { type: string, maxLength: 5000, default: '' }
+      responses:
+        '200':
+          description: Saved
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PhonologyReview' }
+
+  /videos/upload:
+    post:
+      tags: [Media]
+      x-status: changed
+      x-roles: [EDITOR, ADMIN]
+      summary: Upload a video file. Link it with a sign video, example or definition write.
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [video]
+              properties:
+                video: { type: string, format: binary, description: 'MP4, WebM or OGG, max 20 MB' }
+                type: { type: string, enum: [gloss, example, definition], default: gloss }
+      responses:
+        '201':
+          description: Stored
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  url: { type: string, example: /lscassets/gloss-videos/1734520000000-123.mp4 }
+        '400': { $ref: '#/components/responses/Error' }
+
+  /releases/pending:
+    get:
+      tags: [Releases]
+      x-status: new
+      x-roles: [ADMIN]
+      summary: Glosses with pending changes
+      responses:
+        '200':
+          description: Pending changes
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/PendingChange' }
+
+  /releases/check:
+    post:
+      tags: [Releases]
+      x-status: new
+      x-roles: [ADMIN]
+      summary: Links that a selection would leave pointing to unpublished glosses
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [glossIds]
+              properties:
+                glossIds: { type: array, items: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: Warnings. They do not block publishing.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  warnings:
+                    type: array
+                    items: { $ref: '#/components/schemas/LinkWarning' }
+
+  /releases:
+    get:
+      tags: [Releases]
+      x-status: new
+      x-roles: [EDITOR, ADMIN]
+      summary: Releases, newest first
+      responses:
+        '200':
+          description: Releases without their changes
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/ReleaseSummary' }
+    post:
+      tags: [Releases]
+      x-status: new
+      x-roles: [ADMIN]
+      summary: Publish a selection of drafts
+      description: |
+        Each item carries the draft version the admin reviewed. If any gloss changed
+        since, nothing is published and the answer is 409 with the changed glosses.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [items]
+              properties:
+                notes: { type: string, maxLength: 5000 }
+                items:
+                  type: array
+                  minItems: 1
+                  items:
+                    type: object
+                    required: [glossId, version]
+                    properties:
+                      glossId: { type: string, format: uuid }
+                      version: { type: integer }
+      responses:
+        '201':
+          description: Published
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Release' }
+        '409':
+          description: Some glosses changed after they were reviewed
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - { $ref: '#/components/schemas/Error' }
+                  - type: object
+                    properties:
+                      code: { const: RELEASE_STALE }
+                      changed:
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            glossId: { type: string, format: uuid }
+                            currentVersion: { type: integer }
+
+  /releases/{version}:
+    parameters: [{ name: version, in: path, required: true, schema: { type: integer, minimum: 1 } }]
+    get:
+      tags: [Releases]
+      x-status: new
+      x-roles: [EDITOR, ADMIN]
+      summary: One release and its changes
+      responses:
+        '200':
+          description: Release
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Release' }
+        '404': { $ref: '#/components/responses/Error' }
+
+  /releases/{version}/rollback:
+    parameters: [{ name: version, in: path, required: true, schema: { type: integer, minimum: 1 } }]
+    post:
+      tags: [Releases]
+      x-status: new
+      x-roles: [ADMIN]
+      summary: Revert every change of a release, as a new release
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                notes: { type: string }
+      responses:
+        '201':
+          description: Rollback release
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Release' }
+
+  /users:
+    get:
+      tags: [Users]
+      x-status: existing
+      x-roles: [ADMIN]
+      summary: List users
+      parameters:
+        - { name: includeInactive, in: query, schema: { type: boolean, default: false } }
+      responses:
+        '200':
+          description: Users
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/User' }
+    post:
+      tags: [Users]
+      x-status: existing
+      x-roles: [ADMIN]
+      summary: Create a user
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [username, email, name, lastName, password]
+              properties:
+                username: { type: string, maxLength: 50 }
+                email: { type: string, format: email, maxLength: 254 }
+                name: { type: string, maxLength: 100 }
+                lastName: { type: string, maxLength: 100 }
+                password: { type: string, minLength: 6, maxLength: 128 }
+                role: { $ref: '#/components/schemas/Role' }
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/User' }
+
+  /users/{id}/role:
+    parameters: [{ $ref: '#/components/parameters/childId' }]
+    put:
+      tags: [Users]
+      x-status: changed
+      x-roles: [ADMIN]
+      summary: Change a user's role. Accepts EDITOR.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [role]
+              properties:
+                role: { $ref: '#/components/schemas/Role' }
+      responses:
+        '200':
+          description: Updated
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/User' }
+
+components:
+  securitySchemes:
+    bearer:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: Access token from login or refresh. Lives 15 minutes.
+    refreshCookie:
+      type: apiKey
+      in: cookie
+      name: sb_refresh
+
+  headers:
+    ETag:
+      description: Draft version after this request, quoted
+      schema: { type: string, example: '"18"' }
+
+  parameters:
+    glossId:
+      name: id
+      in: path
+      required: true
+      description: GlossData id, the stable gloss identity
+      schema: { type: string, format: uuid }
+    glossDataId:
+      name: glossDataId
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+    childId:
+      name: id
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+    videoDataId:
+      name: videoDataId
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+    ifMatch:
+      name: If-Match
+      in: header
+      required: true
+      description: Draft version the client loaded, quoted, as received in ETag
+      schema: { type: string, example: '"17"' }
+
+  requestBodies:
+    Translation:
+      required: true
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [translation, language]
+            properties:
+              translation: { type: string, maxLength: 500 }
+              language: { $ref: '#/components/schemas/Language' }
+
+  responses:
+    Error:
+      description: Error
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    Conflict:
+      description: The draft changed since the client loaded it. Nothing was saved.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/DraftConflict' }
+    DraftWriteOk:
+      description: Saved. The body is the changed entity, as today.
+      headers: { ETag: { $ref: '#/components/headers/ETag' } }
+      content:
+        application/json:
+          schema: { type: object }
+    DraftStatusOk:
+      description: Current draft status
+      headers: { ETag: { $ref: '#/components/headers/ETag' } }
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/DraftStatusInfo' }
+
+  schemas:
+    Role:
+      type: string
+      enum: [ADMIN, EDITOR, USER]
+    Language:
+      type: string
+      enum: [CATALAN, SPANISH, ENGLISH, OTHER]
+    DraftStatus:
+      type: string
+      enum: [DRAFT, READY]
+    ReviewStatus:
+      type: string
+      enum: [NONE, LABEL, EBML, BOTH]
+    RelationType:
+      type: string
+      enum: [SYNONYM, REGIONAL_VARIANT, ASSOCIATED_CONCEPT, ANTONYM, HOMONYM, VARIANT, HYPERNYM, HYPONYM]
+    LexicalCategory:
+      type: string
+      description: Full list in backend/prisma/schema.prisma
+      example: NOUN_OR_VERB
+    PhonologyDimension:
+      type: string
+      enum:
+        - HANDEDNESS
+        - HAND_CONFIGURATION
+        - CONFIGURATION_CHANGE
+        - RELATION_BETWEEN_ARTICULATORS
+        - LOCATION
+        - MOVEMENT_RELATED_ORIENTATION
+        - ORIENTATION_RELATED_TO_LOCATION
+        - ORIENTATION_CHANGE
+        - CONTACT_TYPE
+        - MOVEMENT_TYPE
+        - MOVEMENT_DIRECTION
+    PhonologyField:
+      type: string
+      enum:
+        - handedness
+        - dominantConfiguration
+        - nonDominantConfiguration
+        - dominantRelationBetweenArticulators
+        - nonDominantRelationBetweenArticulators
+        - configurationChanges
+        - location
+        - movementRelatedOrientation
+        - orientationRelatedToLocation
+        - orientationChange
+        - contactType
+        - movementType
+        - movementDirection
+
+    Error:
+      type: object
+      required: [statusCode, message]
+      properties:
+        statusCode: { type: integer }
+        message:
+          oneOf:
+            - { type: string }
+            - { type: array, items: { type: string } }
+        error: { type: string }
+
+    UserRef:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        username: { type: string }
+
+    DraftConflict:
+      allOf:
+        - { $ref: '#/components/schemas/Error' }
+        - type: object
+          properties:
+            code: { const: DRAFT_CONFLICT }
+            currentVersion: { type: integer }
+            lastEditedBy: { $ref: '#/components/schemas/UserRef' }
+            lastEditedAt: { type: string, format: date-time }
+
+    Session:
+      type: object
+      properties:
+        access_token: { type: string }
+        user:
+          type: object
+          properties:
+            id: { type: string, format: uuid }
+            username: { type: string }
+            email: { type: string }
+            role: { $ref: '#/components/schemas/Role' }
+
+    User:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        username: { type: string }
+        email: { type: string }
+        name: { type: string }
+        lastName: { type: string }
+        role: { $ref: '#/components/schemas/Role' }
+        active: { type: boolean }
+
+    PhonologyValue:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        dimension: { $ref: '#/components/schemas/PhonologyDimension' }
+        code: { type: string, example: CONF_5 }
+        labelCa: { type: string }
+        labelEn: { type: [string, 'null'] }
+        labelEs: { type: [string, 'null'] }
+        descriptionCa: { type: [string, 'null'] }
+        descriptionEn: { type: [string, 'null'] }
+        descriptionEs: { type: [string, 'null'] }
+        aliases:
+          type: array
+          items: { type: string }
+          description: Global SignBank and fitxa names, used for the converter mapping
+          example: ['1d', '1_curved']
+        sortOrder: { type: integer }
+        active: { type: boolean }
+        usageCount: { type: integer, description: Only with withUsage=true }
+
+    SearchResult:
+      type: object
+      properties:
+        hits:
+          type: array
+          items:
+            type: object
+            properties:
+              document:
+                type: object
+                description: Flattened gloss for listing. Phonology fields hold catalog codes.
+                properties:
+                  id: { type: string }
+                  glossId: { type: string, format: uuid }
+                  gloss: { type: string }
+                  isCompound: { type: boolean }
+                  draftStatus: { $ref: '#/components/schemas/DraftStatus' }
+                  hasPendingChanges: { type: boolean }
+                  archived: { type: boolean }
+                  pendingReviews: { type: boolean }
+              highlights: { type: array, items: { type: object } }
+        page: { type: integer }
+        found: { type: integer }
+        facet_counts: { type: array, items: { type: object } }
+
+    VideoData:
+      type: object
+      description: Phonology of one sign. Fields hold catalog codes.
+      properties:
+        id: { type: string, format: uuid }
+        handedness: { type: string }
+        dominantConfiguration: { type: [string, 'null'] }
+        nonDominantConfiguration: { type: [string, 'null'] }
+        dominantRelationBetweenArticulators: { type: [string, 'null'] }
+        nonDominantRelationBetweenArticulators: { type: [string, 'null'] }
+        configurationChanges: { type: string }
+        location: { type: string }
+        movementRelatedOrientation: { type: string }
+        orientationRelatedToLocation: { type: string }
+        orientationChange: { type: string }
+        contactType: { type: string }
+        movementType: { type: string }
+        movementDirection: { type: string }
+        repeatedMovement: { type: boolean }
+        vocalization: { type: string }
+        nonManualComponent: { type: string }
+        inicialization: { type: string }
+
+    VideoDataInput:
+      type: object
+      description: Catalog codes. Codes are normalized (trimmed, upper case, spaces and hyphens to underscores).
+      required: [handedness]
+      properties:
+        handedness: { type: string }
+        dominantConfiguration: { type: string }
+        nonDominantConfiguration: { type: string }
+        dominantRelationBetweenArticulators: { type: string }
+        nonDominantRelationBetweenArticulators: { type: string }
+        configurationChanges: { type: string }
+        location: { type: string }
+        movementRelatedOrientation: { type: string }
+        orientationRelatedToLocation: { type: string }
+        orientationChange: { type: string }
+        contactType: { type: string }
+        movementType: { type: string }
+        movementDirection: { type: string }
+        repeatedMovement: { type: boolean }
+        vocalization: { type: string }
+        nonManualComponent: { type: string }
+        inicialization: { type: string }
+
+    DraftVideoData:
+      allOf:
+        - { $ref: '#/components/schemas/VideoData' }
+        - type: object
+          properties:
+            reviews:
+              type: array
+              items: { $ref: '#/components/schemas/PhonologyReview' }
+            ebml:
+              oneOf:
+                - { $ref: '#/components/schemas/Ebml' }
+                - { type: 'null' }
+
+    Video:
+      type: object
+      description: One camera angle
+      properties:
+        id: { type: string, format: uuid }
+        url: { type: string }
+        angle: { type: string }
+        priority: { type: integer }
+
+    SignVideo:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        title: { type: string }
+        priority: { type: integer }
+        videos: { type: array, items: { $ref: '#/components/schemas/Video' } }
+        videoData: { $ref: '#/components/schemas/VideoData' }
+
+    SignVideoInput:
+      type: object
+      required: [title, priority, videos, videoData]
+      properties:
+        title: { type: string }
+        priority: { type: integer, minimum: 0 }
+        videos:
+          type: array
+          items:
+            type: object
+            required: [angle, url, priority]
+            properties:
+              angle: { type: string }
+              url: { type: string, description: From POST /videos/upload }
+              priority: { type: integer, minimum: 0 }
+        videoData: { $ref: '#/components/schemas/VideoDataInput' }
+
+    Translation:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        translation: { type: string }
+        language: { $ref: '#/components/schemas/Language' }
+
+    Definition:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        title: { type: [string, 'null'] }
+        definition: { type: string }
+        lexicalCategory: { $ref: '#/components/schemas/LexicalCategory' }
+        videoDefinitionUrl: { type: [string, 'null'] }
+        priority: { type: integer }
+        definitionTranslations: { type: array, items: { $ref: '#/components/schemas/Translation' } }
+
+    DefinitionInput:
+      type: object
+      properties:
+        title: { type: string, maxLength: 200 }
+        definition: { type: string, maxLength: 5000 }
+        videoDefinitionUrl: { type: string, maxLength: 2048 }
+        lexicalCategory: { $ref: '#/components/schemas/LexicalCategory' }
+        priority: { type: integer }
+
+    Example:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        example: { type: string }
+        exampleVideoURL: { type: string }
+        exampleTranslations: { type: array, items: { $ref: '#/components/schemas/Translation' } }
+
+    ExampleInput:
+      type: object
+      properties:
+        example: { type: string, maxLength: 5000 }
+        exampleVideoURL: { type: string, maxLength: 2048 }
+
+    GlossLink:
+      type: object
+      description: |
+        A linked gloss, resolved when read. In a published body it is the target's
+        current published revision. A target that was never published has id null.
+      properties:
+        id: { type: [string, 'null'], format: uuid }
+        gloss: { type: string }
+        glossVideos: { type: array, items: { $ref: '#/components/schemas/SignVideo' } }
+
+    CompoundPart:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        position: { type: integer }
+        gloss: { type: string }
+        compExternalId: { type: [string, 'null'] }
+        redundant: { type: boolean }
+        linkedGlossId: { type: [string, 'null'], format: uuid }
+        linkedGloss:
+          oneOf:
+            - { $ref: '#/components/schemas/GlossLink' }
+            - { type: 'null' }
+        inlinePhonology:
+          oneOf:
+            - { $ref: '#/components/schemas/VideoData' }
+            - { type: 'null' }
+        inlineSignVideo:
+          oneOf:
+            - { $ref: '#/components/schemas/SignVideo' }
+            - { type: 'null' }
+
+    CompoundInput:
+      type: object
+      required: [isCompound, parts]
+      properties:
+        isCompound: { type: boolean }
+        iconicity: { type: [string, 'null'] }
+        parts:
+          type: array
+          items:
+            type: object
+            required: [position, gloss]
+            properties:
+              id: { type: string, format: uuid, description: Existing part to keep }
+              position: { type: integer }
+              gloss: { type: string }
+              compExternalId: { type: string }
+              redundant: { type: boolean }
+              linkedGlossId: { type: [string, 'null'], format: uuid }
+              inlinePhonology: { $ref: '#/components/schemas/VideoDataInput' }
+              inlineSignVideo:
+                oneOf:
+                  - type: object
+                    required: [videos]
+                    properties:
+                      videos:
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            angle: { type: string }
+                            url: { type: string }
+                            priority: { type: integer }
+                  - { type: 'null' }
+
+    KeySignGroup:
+      type: object
+      required: [glosses]
+      properties:
+        glosses: { type: array, items: { type: string } }
+        comment: { type: [string, 'null'] }
+
+    SimultaneousMorpheme:
+      type: object
+      required: [gloss, type, meaning]
+      properties:
+        gloss: { type: string }
+        type: { type: string }
+        meaning: { type: string }
+
+    AbbreviatedMorpheme:
+      type: object
+      required: [gloss, type, role]
+      properties:
+        gloss: { type: string }
+        type: { type: string }
+        role: { type: string }
+
+    GlossFieldsInput:
+      type: object
+      minProperties: 1
+      properties:
+        iconicity: { type: [string, 'null'], maxLength: 5000 }
+        valency: { type: [string, 'null'], maxLength: 500 }
+        namedEntity: { type: [string, 'null'], maxLength: 500 }
+        corpusForms: { type: array, items: { type: string, maxLength: 100 } }
+        alternativeGlosses: { type: array, items: { type: string, maxLength: 100 } }
+        internalNotes: { type: [string, 'null'], maxLength: 5000 }
+        categories: { type: array, items: { type: string }, description: Category names. Unknown names are created. }
+
+    Gloss:
+      type: object
+      description: Same shape for a published revision and a draft
+      properties:
+        id: { type: string, format: uuid }
+        gloss: { type: string }
+        externalId: { type: [string, 'null'] }
+        isCompound: { type: boolean }
+        iconicity: { type: [string, 'null'] }
+        valency: { type: [string, 'null'] }
+        namedEntity: { type: [string, 'null'] }
+        corpusForms: { type: array, items: { type: string } }
+        alternativeGlosses: { type: array, items: { type: string } }
+        categories: { type: array, items: { type: string } }
+        keySigns: { type: array, items: { $ref: '#/components/schemas/KeySignGroup' } }
+        simultaneousMorphemes: { type: array, items: { $ref: '#/components/schemas/SimultaneousMorpheme' } }
+        abbreviatedMorphemes: { type: array, items: { $ref: '#/components/schemas/AbbreviatedMorpheme' } }
+        glossTranslations: { type: array, items: { $ref: '#/components/schemas/Translation' } }
+        definitions: { type: array, items: { $ref: '#/components/schemas/Definition' } }
+        examples: { type: array, items: { $ref: '#/components/schemas/Example' } }
+        glossVideos: { type: array, items: { $ref: '#/components/schemas/SignVideo' } }
+        compoundParts: { type: array, items: { $ref: '#/components/schemas/CompoundPart' } }
+        relationsAsSource:
+          type: array
+          items:
+            type: object
+            properties:
+              relationType: { $ref: '#/components/schemas/RelationType' }
+              targetGloss: { $ref: '#/components/schemas/GlossLink' }
+        relationsAsTarget:
+          type: array
+          description: Reverse relations, computed when read
+          items:
+            type: object
+            properties:
+              relationType: { $ref: '#/components/schemas/RelationType' }
+              sourceGloss: { $ref: '#/components/schemas/GlossLink' }
+        minimalPairsAsSource:
+          type: array
+          items:
+            type: object
+            properties:
+              distinction: { type: string }
+              targetGloss: { $ref: '#/components/schemas/GlossLink' }
+
+    DraftStatusInfo:
+      type: object
+      properties:
+        version: { type: integer }
+        status: { $ref: '#/components/schemas/DraftStatus' }
+        lastEditedBy:
+          oneOf:
+            - { $ref: '#/components/schemas/UserRef' }
+            - { type: 'null' }
+        lastEditedAt: { type: [string, 'null'], format: date-time }
+        editors:
+          type: array
+          description: Other users editing now, excluding the caller
+          items:
+            allOf:
+              - { $ref: '#/components/schemas/UserRef' }
+              - type: object
+                properties:
+                  since: { type: string, format: date-time }
+
+    DraftGloss:
+      allOf:
+        - { $ref: '#/components/schemas/Gloss' }
+        - type: object
+          properties:
+            internalNotes: { type: [string, 'null'] }
+            glossVideos:
+              type: array
+              items:
+                allOf:
+                  - { $ref: '#/components/schemas/SignVideo' }
+                  - type: object
+                    properties:
+                      videoData: { $ref: '#/components/schemas/DraftVideoData' }
+            draft:
+              allOf:
+                - { $ref: '#/components/schemas/DraftStatusInfo' }
+                - type: object
+                  properties:
+                    hasPendingChanges: { type: boolean }
+                    isPublished: { type: boolean }
+                    archived: { type: boolean }
+
+    GlossDiff:
+      type: object
+      properties:
+        isPublished: { type: boolean }
+        changes:
+          type: array
+          items:
+            type: object
+            properties:
+              path: { type: string, example: 'glossVideos[0].videoData.location' }
+              kind: { type: string, enum: [added, removed, changed] }
+              before: {}
+              after: {}
+
+    RevisionSummary:
+      type: object
+      properties:
+        version: { type: integer }
+        releaseVersion: { type: integer }
+        publishedAt: { type: string, format: date-time }
+        publishedBy: { $ref: '#/components/schemas/UserRef' }
+
+    PhonologyReview:
+      type: object
+      properties:
+        field: { $ref: '#/components/schemas/PhonologyField' }
+        status: { $ref: '#/components/schemas/ReviewStatus' }
+        notes: { type: string }
+        updatedBy: { $ref: '#/components/schemas/UserRef' }
+        updatedAt: { type: string, format: date-time }
+
+    Ebml:
+      type: array
+      description: eBML instructions as produced by the converter and played by the avatar
+      items: { type: object }
+
+    EbmlSegment:
+      type: object
+      properties:
+        videoDataId: { type: string, format: uuid }
+        label: { type: string, description: Gloss or compound part name }
+        generated:
+          oneOf:
+            - { $ref: '#/components/schemas/Ebml' }
+            - { type: 'null' }
+        stored:
+          oneOf:
+            - { $ref: '#/components/schemas/Ebml' }
+            - { type: 'null' }
+        warnings: { type: array, items: { type: string } }
+
+    PendingChange:
+      type: object
+      properties:
+        glossId: { type: string, format: uuid }
+        gloss: { type: string }
+        change: { type: string, enum: [CREATE, UPDATE, ARCHIVE, UNARCHIVE] }
+        status: { $ref: '#/components/schemas/DraftStatus' }
+        version: { type: integer }
+        lastEditedBy:
+          oneOf:
+            - { $ref: '#/components/schemas/UserRef' }
+            - { type: 'null' }
+        lastEditedAt: { type: [string, 'null'], format: date-time }
+
+    LinkWarning:
+      type: object
+      properties:
+        glossId: { type: string, format: uuid }
+        gloss: { type: string }
+        link: { type: string, enum: [relation, minimalPair, compoundPart] }
+        targetId: { type: string, format: uuid }
+        target: { type: string }
+        reason: { type: string, enum: [TARGET_NOT_PUBLISHED, TARGET_ARCHIVED] }
+
+    ReleaseSummary:
+      type: object
+      properties:
+        version: { type: integer }
+        notes: { type: [string, 'null'] }
+        publishedAt: { type: string, format: date-time }
+        publishedBy: { $ref: '#/components/schemas/UserRef' }
+        changeCount: { type: integer }
+
+    Release:
+      allOf:
+        - { $ref: '#/components/schemas/ReleaseSummary' }
+        - type: object
+          properties:
+            changes:
+              type: array
+              items:
+                type: object
+                properties:
+                  glossId: { type: string, format: uuid }
+                  gloss: { type: string }
+                  action: { type: string, enum: [PUBLISH, ARCHIVE, UNARCHIVE, ROLLBACK] }
+                  fromRevision: { type: [integer, 'null'] }
+                  toRevision: { type: [integer, 'null'] }

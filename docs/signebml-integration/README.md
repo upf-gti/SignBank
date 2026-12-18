@@ -17,6 +17,8 @@ frontend becomes a read-only dictionary viewer.
 | [import-comparison.md](import-comparison.md) | SignBank | Their DOCX parser vs our fitxa import: what we miss, what to fix |
 | [known-issues.md](known-issues.md) | Both teams | Bugs and weak points found in the SigneBML and converter code |
 | [frontend-framework.md](frontend-framework.md) | Both teams | Whether SigneBML should move from vanilla JS to Vue or React |
+| [api-contract.md](api-contract.md) | Both teams | The API SigneBML uses: auth, locking, presence, endpoints, converter contract |
+| [openapi.yaml](openapi.yaml) | Both teams | The same contract in OpenAPI 3.1, for tooling and generated clients |
 
 A security review is planned after the two applications are merged.
 
@@ -66,5 +68,4 @@ Browser ──► https://<domain>/ebml/      SigneBML (static files, same origi
   [feature-comparison.md](feature-comparison.md)).
 - Whether dictionary occurrences and frequency scores (`dict_*`, `score_*`) are needed.
   SignBank skipped them during the fitxa import; SigneBML displays them.
-- Whether the hand-edited eBML is stored per gloss or per sign video.
 - Whether a gloss ever needs several different sign videos (not angles) in the editor.
