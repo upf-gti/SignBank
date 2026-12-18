@@ -63,6 +63,8 @@
                 ref="videoPlayer"
                 controls
                 autoplay
+                loop
+                playsinline
                 class="rounded-borders shadow-2 definition-video"
                 :src="getVideoUrl(definition.videoDefinitionUrl)"
                 muted

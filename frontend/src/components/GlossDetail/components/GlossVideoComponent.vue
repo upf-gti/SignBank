@@ -16,7 +16,7 @@
         loop
         muted
         playsinline
-        autoplay
+        :autoplay="video.id === selectedVideo"
         preload="auto"
       />
 

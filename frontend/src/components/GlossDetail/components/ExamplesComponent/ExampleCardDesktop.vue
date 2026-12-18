@@ -33,6 +33,8 @@
                 ref="videoPlayer"
                 controls
                 autoplay
+                loop
+                playsinline
                 class="rounded-borders shadow-2"
                 :src="getVideoUrl(example.exampleVideoURL)"
                 muted

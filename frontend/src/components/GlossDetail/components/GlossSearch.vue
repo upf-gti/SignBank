@@ -112,6 +112,8 @@
                         preload="none"            
                         loop
                         autoplay
+                        muted
+                        playsinline
                       />
                     </q-card-section>
                   </template>
