@@ -43,6 +43,8 @@
                 ref="videoPlayer"
                 controls
                 autoplay
+                loop
+                playsinline
                 class="video-player"
                 :src="getVideoUrl(definition.videoDefinitionUrl)"
                 muted
