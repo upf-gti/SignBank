@@ -72,7 +72,7 @@ watch(() => props.src, () => {
 
 async function tryAutoplay() {
   const video = videoEl.value
-  if (!video) return
+  if (!video?.autoplay) return
   try {
     video.muted = true
     await video.play()
