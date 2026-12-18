@@ -219,6 +219,12 @@ const isActive = (path: string) => route.path === path || route.path.startsWith(
   box-shadow: none;
 }
 
+.app-header .q-toolbar {
+  width: 100%;
+  max-width: var(--sb-content-max-width);
+  margin: 0 auto;
+}
+
 .header-logo {
   transition: transform 0.2s;
 }

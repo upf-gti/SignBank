@@ -19,6 +19,7 @@
 
   --sb-card-radius: 12px;
   --sb-transition: 0.2s ease;
+  --sb-content-max-width: 1440px;
   --sb-video-max-width: 480px;
   --sb-video-max-height: none;
   --sb-video-compact-max-height: 140px;
