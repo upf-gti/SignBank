@@ -36,8 +36,6 @@ model GlossData {
   archived           Boolean     @default(false) // desired state; applied by the next release
   lastEditedById     String?
   lastEditedAt       DateTime?
-  editingById        String?                   // presence notice (soft lock)
-  editingHeartbeatAt DateTime?
   // new content fields, see "Content fields" below
   revisions          GlossRevision[]
 }
@@ -78,6 +76,14 @@ model ReleaseChange {               // what each release did, needed to roll a w
   toRevisionId   String?
 }
 
+model GlossPresence {              // "Ana is editing"; rows older than 2 minutes are ignored
+  glossDataId String
+  userId      String
+  since       DateTime @default(now())
+  heartbeatAt DateTime
+  @@id([glossDataId, userId])
+}
+
 model PhonologyReview {             // SigneBML review flags; internal, never published
   id          String       @id @default(uuid())
   videoDataId String
@@ -91,8 +97,8 @@ model PhonologyReview {             // SigneBML review flags; internal, never pu
 ```
 
 Hand-corrected eBML: `VideoData.ebml Json?`, part of the draft and of the snapshot.
-Whether it lives per sign video or per gloss is an open question in the
-[README](README.md).
+It lives on `VideoData` because the converter works per phonology record and compound
+parts have their own ([api-contract.md](api-contract.md#ebml)).
 
 ### Content fields
 
@@ -145,7 +151,8 @@ carries them, and SigneBML displays them ([import-comparison.md](import-comparis
 ## Writes and concurrency
 
 - Every write endpoint that touches a gloss or one of its children takes the
-  `draftVersion` the client loaded (`If-Match` header or body field).
+  `draftVersion` the client loaded in the `If-Match` header
+  ([api-contract.md](api-contract.md#optimistic-locking)).
 - A single helper in the same transaction checks the version, increments it,
   recomputes `draftHash`, sets `lastEditedBy/At`, and resets `draftStatus` to `DRAFT`.
   A mismatch answers `409 Conflict`.

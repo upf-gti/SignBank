@@ -33,7 +33,6 @@ becoming the editing application on top of the same backend.
 - Per-user change sets.
 
 ## Open questions
-- Hand-corrected eBML stored per gloss or per sign video.
 - Whether dictionary occurrences and frequency scores are needed.
 - Whether "other glosses" (alternative names) are imported as searchable names.
 - SigneBML framework: Vue is recommended, pending the other team's agreement.
@@ -41,3 +40,4 @@ becoming the editing application on top of the same backend.
 ## Decision log
 See `log/`, newest last.
 - [SigneBML becomes the editor; changes reach viewers through releases](log/2026-12-18-signebml-editor-and-dictionary-releases.md)
+- [API contract for SigneBML](log/2026-12-18-signebml-api-contract.md)
