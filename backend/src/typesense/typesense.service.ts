@@ -2,7 +2,7 @@ import { Injectable, OnModuleInit, Logger } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import * as Typesense from 'typesense';
 import { VIDEOS_COLLECTION_NAME, videosSchema } from './typesense.config';
-import { GlossIndex } from './types/gloss-index.type';
+import { GlossIndex, GlossReviewState } from './types/gloss-index.type';
 import {
   GlossStatus,
   Language,
@@ -52,6 +52,19 @@ function translationFields(glossData: GlossDataForIndex) {
     translations_es: byLanguage(Language.SPANISH),
     translations_en: byLanguage(Language.ENGLISH),
   };
+}
+
+/** Review state of one gloss: accepted, and the fields flagged on its own phonology records. */
+export interface GlossReviewSummary {
+  accepted: boolean;
+  fields: Set<string>;
+}
+
+function reviewFields(summary: GlossReviewSummary | undefined) {
+  const reviewAccepted = summary?.accepted ?? false;
+  const reviewedFields = [...(summary?.fields ?? [])].sort();
+  const reviewState: GlossReviewState = reviewAccepted ? 'accepted' : reviewedFields.length ? 'flagged' : 'none';
+  return { reviewAccepted, reviewedFields, reviewState };
 }
 
 @Injectable()
@@ -158,7 +171,7 @@ export class TypesenseService implements OnModuleInit {
     }
   }
 
-  buildGlossDocument(glossData: GlossDataForIndex): GlossIndex | null {
+  buildGlossDocument(glossData: GlossDataForIndex, review?: GlossReviewSummary): GlossIndex | null {
     const primaryDefinition = glossData.definitions[0];
     const description = primaryDefinition?.definition ?? '';
     const lexicalCategories = [
@@ -183,6 +196,7 @@ export class TypesenseService implements OnModuleInit {
         description,
         ...translationFields(glossData),
         ...toSearchPhonology(videoData),
+        ...reviewFields(review),
       };
     }
 
@@ -206,6 +220,7 @@ export class TypesenseService implements OnModuleInit {
       description,
       ...translationFields(glossData),
       ...toSearchPhonology(videoData),
+      ...reviewFields(review),
     };
   }
 
@@ -233,7 +248,8 @@ export class TypesenseService implements OnModuleInit {
       return { success: true, action: 'removed' as const };
     }
 
-    const document = this.buildGlossDocument(entry.glossData);
+    const reviews = await this.loadReviewSummaries([glossDataId]);
+    const document = this.buildGlossDocument(entry.glossData, reviews.get(glossDataId));
     if (!document) {
       await this.removeGlossFromIndex(glossDataId);
       return { success: true, action: 'removed' as const };
@@ -241,6 +257,62 @@ export class TypesenseService implements OnModuleInit {
 
     await this.upsertDocument(document);
     return { success: true, action: 'upserted' as const };
+  }
+
+  /**
+   * Review state per gloss, for the given glosses or all of them. A review belongs to the gloss
+   * that owns its phonology record: through a sign video, or an inline compound part.
+   */
+  async loadReviewSummaries(glossDataIds?: string[]): Promise<Map<string, GlossReviewSummary>> {
+    const inGlosses = glossDataIds ? { in: glossDataIds } : undefined;
+    const [accepted, reviews] = await Promise.all([
+      this.prisma.glossData.findMany({
+        where: { reviewAccepted: true, ...(inGlosses ? { id: inGlosses } : {}) },
+        select: { id: true },
+      }),
+      this.prisma.phonologyReview.findMany({
+        where: inGlosses
+          ? {
+              videoData: {
+                OR: [
+                  { signVideo: { some: { OR: [{ glossDataId: inGlosses }, { compoundPartInline: { glossDataId: inGlosses } }] } } },
+                  { compoundPart: { glossDataId: inGlosses } },
+                ],
+              },
+            }
+          : undefined,
+        select: {
+          field: true,
+          videoData: {
+            select: {
+              signVideo: { select: { glossDataId: true, compoundPartInline: { select: { glossDataId: true } } } },
+              compoundPart: { select: { glossDataId: true } },
+            },
+          },
+        },
+      }),
+    ]);
+
+    const summaries = new Map<string, GlossReviewSummary>();
+    const summary = (glossDataId: string) => {
+      let found = summaries.get(glossDataId);
+      if (!found) {
+        found = { accepted: false, fields: new Set() };
+        summaries.set(glossDataId, found);
+      }
+      return found;
+    };
+    for (const { id } of accepted) summary(id).accepted = true;
+    for (const review of reviews) {
+      const owners = [
+        ...review.videoData.signVideo.flatMap((video) => [video.glossDataId, video.compoundPartInline?.glossDataId]),
+        review.videoData.compoundPart?.glossDataId,
+      ];
+      for (const owner of new Set(owners)) {
+        if (owner) summary(owner).fields.add(review.field);
+      }
+    }
+    return summaries;
   }
 
   private getMissingSchemaFields(fields: { name: string }[]): string[] {
@@ -403,9 +475,10 @@ export class TypesenseService implements OnModuleInit {
         },
       });
 
+      const reviews = await this.loadReviewSummaries();
       const documents: GlossIndex[] = [];
       for (const entry of dictionaryEntries) {
-        const document = this.buildGlossDocument(entry.glossData);
+        const document = this.buildGlossDocument(entry.glossData, reviews.get(entry.glossDataId));
         if (document) {
           documents.push(document);
         }
@@ -436,6 +509,7 @@ export class TypesenseService implements OnModuleInit {
     page?: number;
     per_page?: number;
     sort_by?: string;
+    exclude_fields?: string;
   }) {
     try {
       const q = searchParameters.q?.trim() || '*';
@@ -449,6 +523,7 @@ export class TypesenseService implements OnModuleInit {
           searchParameters.facet_by ||
           'lexicalCategory,dominantConfiguration,nonDominantConfiguration,location,handedness,configurationChanges,dominantRelationBetweenArticulators,nonDominantRelationBetweenArticulators,movementRelatedOrientation,orientationRelatedToLocation,orientationChange,contactType,movementType,movementDirection,repeatedMovement,description,gloss,signVideoTitle',
         ...(searchParameters.query_by_weights ? { query_by_weights: searchParameters.query_by_weights } : {}),
+        ...(searchParameters.exclude_fields ? { exclude_fields: searchParameters.exclude_fields } : {}),
         page: searchParameters.page || 1,
         per_page: searchParameters.per_page || 20,
         // Best match first when the user typed something; alphabetical when browsing.
