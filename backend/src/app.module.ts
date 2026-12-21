@@ -23,6 +23,7 @@ import { BulkImportModule } from './bulk-import/bulk-import.module';
 import { PhonologyValuesModule } from './phonology-values/phonology-values.module';
 import { HealthModule } from './health/health.module';
 import { PhonologyReviewsModule } from './phonology-reviews/phonology-reviews.module';
+import { EbmlModule } from './ebml/ebml.module';
 
 @Module({
   imports: [
@@ -45,6 +46,7 @@ import { PhonologyReviewsModule } from './phonology-reviews/phonology-reviews.mo
     UsersModule,
     BulkImportModule,
     HealthModule,
+    EbmlModule,
   ],
   controllers: [AppController],
   providers: [

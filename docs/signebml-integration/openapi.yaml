@@ -369,10 +369,15 @@ paths:
     parameters: [{ $ref: '#/components/parameters/glossId' }]
     get:
       tags: [eBML]
-      x-status: new
+      x-status: existing
       x-roles: [EDITOR, ADMIN]
       summary: Generated and stored eBML, one segment per sign video or compound part
+      description: Round 1 has variant only. Round 2 adds source and stored.
       parameters:
+        - name: variant
+          in: query
+          description: suggested applies each review's suggested value before converting
+          schema: { type: string, enum: [original, suggested], default: original }
         - { name: source, in: query, schema: { type: string, enum: [draft, published], default: draft } }
       responses:
         '200':
@@ -1878,14 +1883,17 @@ components:
         acceptedAt: { type: [string, 'null'], format: date-time }
 
     Ebml:
-      type: array
-      description: eBML instructions as produced by the converter and played by the avatar
-      items: { type: object }
+      type: object
+      description: eBML of one sign as produced by the converter and played by the avatar
+      properties:
+        type: { type: string, example: sign }
+        gloss: { type: string }
+        behaviours: { type: array, items: { type: object } }
 
     EbmlSegment:
       type: object
       properties:
-        videoDataId: { type: string, format: uuid }
+        videoDataId: { type: [string, 'null'], format: uuid, description: null for a compound part with no phonology }
         label: { type: string, description: Gloss or compound part name }
         generated:
           oneOf:

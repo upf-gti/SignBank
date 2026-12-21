@@ -21,6 +21,7 @@ services:
       - JWT_SECRET=${JWT_SECRET}
       - JWT_EXPIRATION=${JWT_EXPIRATION:-15m}
       - GOOGLE_DRIVE_API_KEY=${GOOGLE_DRIVE_API_KEY:-}
+      - EBML_CONVERTER_URL=${EBML_CONVERTER_URL:-}
       - SEED_DB=${SEED_DB:-true}
     ports:
       - 9229:9229
