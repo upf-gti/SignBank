@@ -118,6 +118,17 @@ The database is managed with **Prisma**:
 
 On container startup, `docker-entrypoint.sh` automatically runs `prisma migrate deploy`. If `SEED_DB=true` is set (default in local and test environments), it also runs the seed script, which does nothing once the database has data, so restarts keep your data. `make seed` wipes and reseeds the local database on purpose.
 
+## eBML for SigneBML
+
+`GET /glosses/:id/ebml` asks the GSB2eBML converter (upf-gti/GSB2eBMLconverterAPI) for the
+avatar instructions of a gloss. Set `EBML_CONVERTER_URL` to the converter's internal URL;
+SignBank-platform runs it next to the backend. The converter only needs to be reachable from
+the backend, never from browsers. Without it the endpoint answers 502.
+
+The converter reads phonology as fitxa text, so the backend translates catalog codes with
+`backend/src/ebml/converter-vocabulary.json`. Regenerate it from the converter's dataset with
+`node backend/scripts/generate-converter-vocabulary.js <path-to-lsc_signbank_data.json>`.
+
 ## Database Backups
 
 All environments include an automatic PostgreSQL backup service using [`kartoza/pg-backup`](https://github.com/kartoza/docker-pg-backup).
