@@ -1,6 +1,6 @@
 import type { AxiosResponse } from "axios"
 import { apiClient } from "src/boot/axios"
-import type { GlossRequest, GlossData, Language, SignVideo } from 'src/types/models'
+import type { GlossRequest, GlossData, Language, Role, SignVideo } from 'src/types/models'
 import type { SearchParams } from "./search.service"
 import type {
   CreateGlossRequestDto,
@@ -206,9 +206,9 @@ export const api = {
   users: {
     getAll: (includeInactive = false) => apiClient.get('/users', { params: { includeInactive } }),
     setActive: (userId: string, active: boolean) => apiClient.patch(`/users/${userId}/active`, { active }),
-    create: (data: { username: string; email: string; name: string; lastName: string; password: string; role: 'ADMIN' | 'USER' }) =>
+    create: (data: { username: string; email: string; name: string; lastName: string; password: string; role: Role }) =>
       apiClient.post('/users', data),
-    updateRole: (userId: string, role: 'ADMIN' | 'USER') =>
+    updateRole: (userId: string, role: Role) =>
       apiClient.put(`/users/${userId}/role`, { role }),
     delete: (userId: string) => apiClient.delete<{ deactivated: boolean }>(`/users/${userId}`),
     changePassword: (userId: string, newPassword: string) =>

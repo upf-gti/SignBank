@@ -58,8 +58,7 @@ export class UsersService {
       throw new NotFoundException('User not found');
     }
 
-    // If trying to demote an admin to user, check if they're the last admin
-    if (user.role === Role.ADMIN && user.active && newRole === Role.USER) {
+    if (user.role === Role.ADMIN && user.active && newRole !== Role.ADMIN) {
       await this.assertAnotherActiveAdmin('Cannot demote the last admin user');
     }
 

@@ -271,6 +271,7 @@ const translations: TranslateKeys = {
   lastName: 'Last Name',
   role: 'Role',
   admin: 'Administrator',
+  editor: 'Editor',
   user: 'User',
   createdAt: 'Created At',
   actions: 'Actions',

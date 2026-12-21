@@ -25,7 +25,6 @@ Prisma sketch. Names are indicative.
 ```prisma
 enum Role        { ADMIN EDITOR USER }
 enum DraftStatus { DRAFT READY }
-enum ReviewStatus { NONE LABEL EBML BOTH }
 enum ReleaseAction { PUBLISH ARCHIVE UNARCHIVE ROLLBACK }
 
 model GlossData {
@@ -84,16 +83,17 @@ model GlossPresence {              // "Ana is editing"; rows older than 2 minute
   @@id([glossDataId, userId])
 }
 
-model PhonologyReview {             // SigneBML review flags; internal, never published
-  id          String       @id @default(uuid())
-  videoDataId String
-  field       String       // one of the 13 phonology fields
-  status      ReviewStatus
-  notes       String       @default("")
-  updatedById String
-  updatedAt   DateTime     @updatedAt
+model PhonologyReview {             // SigneBML flagged field; internal, never published. Built.
+  id           String               @id @default(uuid())
+  videoDataId  String
+  field        PhonologyReviewField // one of the 13 phonology fields
+  suggestionId String?              // suggested PhonologyValue of the field's dimension
+  notes        String               @default("")
+  updatedById  String?              // SET NULL when the user is deleted
+  updatedAt    DateTime             @updatedAt
   @@unique([videoDataId, field])
 }
+// Also built: GlossData.reviewAccepted, reviewAcceptedById, reviewAcceptedAt.
 ```
 
 Hand-corrected eBML: `VideoData.ebml Json?`, part of the draft and of the snapshot.
@@ -195,6 +195,9 @@ reverting the code.
 4. Migrate `glosa_reviews.json` into `PhonologyReview`:
    - Accept both the flat and the nested `{"review": …}` shapes
      ([known-issues.md](known-issues.md) C3).
+   - Map each `suggestion` (a Global SignBank name) to a catalog code through the
+     `aliases`, and `accepted` to `GlossData.reviewAccepted`. Unmapped suggestions keep
+     the flag and go into the notes, never guessed.
    - Match cards by card id where possible. Matching by gloss name is ambiguous for 8
      names, so unmatched entries are reported, never guessed.
 5. Verify:

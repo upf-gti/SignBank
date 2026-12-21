@@ -362,6 +362,7 @@ const translations: TranslateKeys = {
   lastName: 'Apellido',
   role: 'Rol',
   admin: 'Administrador',
+  editor: 'Editor',
   user: 'Usuario',
   createdAt: 'Creado el',
   actions: 'Acciones',

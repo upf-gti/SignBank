@@ -127,7 +127,8 @@ paths:
       summary: Full-text and faceted search
       description: |
         `index=draft` requires EDITOR or ADMIN. Draft documents add the filterable
-        fields draftStatus, hasPendingChanges, archived and pendingReviews.
+        fields draftStatus, hasPendingChanges, archived, reviewState, reviewedFields and
+        reviewAccepted.
       parameters:
         - { name: query, in: query, required: true, schema: { type: string, maxLength: 200 }, description: '`*` matches everything' }
         - { name: index, in: query, schema: { type: string, enum: [published, draft], default: published } }
@@ -970,16 +971,19 @@ paths:
       tags: [Reviews]
       x-status: new
       x-roles: [EDITOR, ADMIN]
-      summary: Save the review of one phonology field. No If-Match, last save wins.
+      summary: Flag one phonology field, with an optional suggested value. No If-Match, last save wins.
       requestBody:
         required: true
         content:
           application/json:
             schema:
               type: object
-              required: [status]
+              required: [suggestion]
               properties:
-                status: { $ref: '#/components/schemas/ReviewStatus' }
+                suggestion:
+                  type: [string, 'null']
+                  description: Catalog code of the suggested value. It must be active and belong to the field's dimension.
+                  example: CONF_5
                 notes: { type: string, maxLength: 5000, default: '' }
       responses:
         '200':
@@ -987,6 +991,40 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/PhonologyReview' }
+        '400': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+    delete:
+      tags: [Reviews]
+      x-status: new
+      x-roles: [EDITOR, ADMIN]
+      summary: Unflag one phonology field
+      responses:
+        '204': { description: 'Unflagged, or was not flagged' }
+
+  /glosses/{id}/review-accepted:
+    parameters:
+      - { $ref: '#/components/parameters/glossId' }
+    put:
+      tags: [Reviews]
+      x-status: new
+      x-roles: [EDITOR, ADMIN]
+      summary: Mark the whole gloss as accepted, or not. Field reviews are kept either way.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [accepted]
+              properties:
+                accepted: { type: boolean }
+      responses:
+        '200':
+          description: Saved
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/GlossReview' }
+        '404': { $ref: '#/components/responses/Error' }
 
   /videos/upload:
     post:
@@ -1314,9 +1352,6 @@ components:
     DraftStatus:
       type: string
       enum: [DRAFT, READY]
-    ReviewStatus:
-      type: string
-      enum: [NONE, LABEL, EBML, BOTH]
     RelationType:
       type: string
       enum: [SYNONYM, REGIONAL_VARIANT, ASSOCIATED_CONCEPT, ANTONYM, HOMONYM, VARIANT, HYPERNYM, HYPONYM]
@@ -1445,7 +1480,9 @@ components:
                   draftStatus: { $ref: '#/components/schemas/DraftStatus' }
                   hasPendingChanges: { type: boolean }
                   archived: { type: boolean }
-                  pendingReviews: { type: boolean }
+                  reviewState: { type: string, enum: [none, flagged, accepted] }
+                  reviewedFields: { type: array, items: { $ref: '#/components/schemas/PhonologyField' } }
+                  reviewAccepted: { type: boolean }
               highlights: { type: array, items: { type: object } }
         page: { type: integer }
         found: { type: integer }
@@ -1774,6 +1811,7 @@ components:
                     hasPendingChanges: { type: boolean }
                     isPublished: { type: boolean }
                     archived: { type: boolean }
+            review: { $ref: '#/components/schemas/GlossReview' }
 
     GlossDiff:
       type: object
@@ -1799,12 +1837,36 @@ components:
 
     PhonologyReview:
       type: object
+      description: A flagged field. Fields that are not flagged have no entry.
       properties:
         field: { $ref: '#/components/schemas/PhonologyField' }
-        status: { $ref: '#/components/schemas/ReviewStatus' }
+        suggestion:
+          description: Suggested catalog value, from the field's dimension
+          oneOf:
+            - type: object
+              properties:
+                code: { type: string, example: CONF_5 }
+                labelCa: { type: string }
+                labelEn: { type: [string, 'null'] }
+                labelEs: { type: [string, 'null'] }
+            - { type: 'null' }
         notes: { type: string }
-        updatedBy: { $ref: '#/components/schemas/UserRef' }
+        updatedBy:
+          oneOf:
+            - { $ref: '#/components/schemas/UserRef' }
+            - { type: 'null' }
         updatedAt: { type: string, format: date-time }
+
+    GlossReview:
+      type: object
+      description: The whole gloss was checked in SigneBML. Internal, never published.
+      properties:
+        accepted: { type: boolean }
+        acceptedBy:
+          oneOf:
+            - { $ref: '#/components/schemas/UserRef' }
+            - { type: 'null' }
+        acceptedAt: { type: [string, 'null'], format: date-time }
 
     Ebml:
       type: array

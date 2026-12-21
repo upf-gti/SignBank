@@ -15,7 +15,7 @@ interface Route {
   method: string;
   path: string;
   isPublic: boolean;
-  adminOnly: boolean;
+  roles?: Role[];
 }
 
 // Routes that must answer without a token (they check credentials or cookies themselves).
@@ -59,7 +59,7 @@ function collectRoutes(): Route[] {
           method,
           path,
           isPublic: Reflect.getMetadata('isPublic', handler) === true,
-          adminOnly: !!roles?.includes(Role.ADMIN),
+          roles,
         };
       });
   });
@@ -68,6 +68,7 @@ function collectRoutes(): Route[] {
 describe('route authorization (e2e)', () => {
   let app: INestApplication;
   let userToken: string;
+  let editorToken: string;
   const routes = collectRoutes();
 
   beforeAll(async () => {
@@ -84,7 +85,23 @@ describe('route authorization (e2e)', () => {
       create: { email: 'e2e-user@example.com', username: 'e2e-user', name: 'E2E', lastName: 'User', password: 'x', role: Role.USER },
     });
     userToken = app.get(JwtService).sign({ sub: user.id, email: user.email, role: user.role, ver: user.tokenVersion });
+
+    const editor = await prisma.user.upsert({
+      where: { email: 'e2e-editor@example.com' },
+      update: { active: true, role: Role.EDITOR },
+      create: { email: 'e2e-editor@example.com', username: 'e2e-editor', name: 'E2E', lastName: 'Editor', password: 'x', role: Role.EDITOR },
+    });
+    editorToken = app.get(JwtService).sign({ sub: editor.id, email: editor.email, role: editor.role, ver: editor.tokenVersion });
   });
+
+  async function routesNotForbidden(token: string, restricted: Route[]): Promise<string[]> {
+    const allowed: string[] = [];
+    for (const route of restricted) {
+      const res = await (request(app.getHttpServer()) as any)[route.method](route.path).set('Authorization', `Bearer ${token}`);
+      if (res.status !== 403) allowed.push(`${route.method.toUpperCase()} ${route.path} -> ${res.status}`);
+    }
+    return allowed;
+  }
 
   afterAll(async () => {
     await app?.close();
@@ -107,12 +124,11 @@ describe('route authorization (e2e)', () => {
     expect(open).toEqual([]);
   });
 
-  it('rejects admin-only routes for a regular user', async () => {
-    const allowed: string[] = [];
-    for (const route of routes.filter((r) => r.adminOnly)) {
-      const res = await (request(app.getHttpServer()) as any)[route.method](route.path).set('Authorization', `Bearer ${userToken}`);
-      if (res.status !== 403) allowed.push(`${route.method.toUpperCase()} ${route.path} -> ${res.status}`);
-    }
-    expect(allowed).toEqual([]);
+  it('rejects role-restricted routes for a regular user', async () => {
+    expect(await routesNotForbidden(userToken, routes.filter((r) => r.roles && !r.roles.includes(Role.USER)))).toEqual([]);
+  });
+
+  it('rejects routes not open to editors for an editor', async () => {
+    expect(await routesNotForbidden(editorToken, routes.filter((r) => r.roles && !r.roles.includes(Role.EDITOR)))).toEqual([]);
   });
 });
