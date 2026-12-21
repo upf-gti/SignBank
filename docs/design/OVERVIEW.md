@@ -15,6 +15,9 @@ becoming the editing application on top of the same backend.
   editing UI and gloss requests are being removed in favour of SigneBML.
 - **Editor (SigneBML, separate repo, `/ebml/`):** edits glosses, reviews phonology per
   parameter, generates eBML and plays it on a 3D avatar. Access: `ADMIN`, `EDITOR`.
+  A review flags a field with an optional suggested catalog value and notes; a gloss
+  can be marked accepted. Round 1 of the integration covers read, reviews and eBML;
+  drafts and releases come in round 2.
 - **Editorial workflow:** one shared draft per gloss (`DRAFT`/`READY`). Admins publish
   a selection as a dictionary release of immutable JSON revisions. See
   `docs/signebml-integration/editorial-workflow.md`.
@@ -41,3 +44,4 @@ becoming the editing application on top of the same backend.
 See `log/`, newest last.
 - [SigneBML becomes the editor; changes reach viewers through releases](log/2026-12-18-signebml-editor-and-dictionary-releases.md)
 - [API contract for SigneBML](log/2026-12-18-signebml-api-contract.md)
+- [SigneBML reviews keep suggested values; integration starts with read, reviews and eBML](log/2026-12-21-signebml-reviews-and-round-one.md)
