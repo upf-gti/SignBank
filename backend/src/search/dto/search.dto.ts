@@ -27,10 +27,26 @@ export const SEARCHABLE_FIELDS = new Set([
   'vocalization',
   'nonManualComponent',
   'inicialization',
+  'reviewAccepted',
+  'reviewedFields',
+  'reviewState',
 ]);
 
 // The frontend sends clauses like  field:='VALUE'  or  field:=true  joined by " && ".
 const FILTER_CLAUSE = /^([A-Za-z]+):=(?:'[^']*'|true|false)$/;
+
+/** Index fields a search filters or facets on. Only call it on a validated query. */
+export function referencedFields(query: { filter_by?: string; facet_by?: string }): string[] {
+  const filtered = (query.filter_by ?? '')
+    .split(' && ')
+    .map((clause) => FILTER_CLAUSE.exec(clause.trim())?.[1])
+    .filter((field): field is string => Boolean(field));
+  const faceted = (query.facet_by ?? '')
+    .split(',')
+    .map((field) => field.trim())
+    .filter(Boolean);
+  return [...new Set([...filtered, ...faceted])];
+}
 
 @ValidatorConstraint({ name: 'searchFilter' })
 class SearchFilterConstraint implements ValidatorConstraintInterface {

@@ -1,6 +1,8 @@
-import { BadRequestException, Injectable, Logger, ServiceUnavailableException } from '@nestjs/common';
+import { BadRequestException, ForbiddenException, Injectable, Logger, ServiceUnavailableException } from '@nestjs/common';
+import { Role } from '@prisma/client';
 import { TypesenseService } from '../typesense/typesense.service';
-import { SearchQueryDto } from './dto/search.dto';
+import { SearchQueryDto, referencedFields } from './dto/search.dto';
+import { REVIEW_INDEX_FIELDS } from '../typesense/types/gloss-index.type';
 
 // Field and weight: the gloss itself first, then its translations, then the rest.
 const SEARCH_FIELDS: [string, number][] = [
@@ -30,7 +32,16 @@ export class SearchService {
 
   constructor(private readonly typesenseService: TypesenseService) {}
 
-  async search(searchQuery: SearchQueryDto) {
+  async search(searchQuery: SearchQueryDto, role: Role) {
+    const seesReviews = role === Role.EDITOR || role === Role.ADMIN;
+    if (!seesReviews) {
+      const reviewFields: readonly string[] = REVIEW_INDEX_FIELDS;
+      const used = referencedFields(searchQuery).filter((field) => reviewFields.includes(field));
+      if (used.length) {
+        throw new ForbiddenException(`Only editors can filter or facet on ${used.join(', ')}`);
+      }
+    }
+
     const searchParameters = {
       q: searchQuery.query,
       query_by: SEARCH_FIELDS.map(([field]) => field).join(','),
@@ -39,6 +50,7 @@ export class SearchService {
       facet_by: searchQuery.facet_by,
       page: searchQuery.page,
       per_page: searchQuery.limit,
+      exclude_fields: seesReviews ? undefined : REVIEW_INDEX_FIELDS.join(','),
     };
 
     try {
