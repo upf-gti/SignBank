@@ -41,6 +41,7 @@ export async function ensurePhonologyCatalog(
   const missing = defaults.filter((row) => !have.has(`${row.dimension}:${row.code}`));
   if (missing.length === 0) return 0;
 
-  await prisma.phonologyValue.createMany({ data: missing });
-  return missing.length;
+  // Another instance booting at the same time may insert the same rows first.
+  const { count } = await prisma.phonologyValue.createMany({ data: missing, skipDuplicates: true });
+  return count;
 }
