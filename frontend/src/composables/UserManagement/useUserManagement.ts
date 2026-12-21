@@ -39,6 +39,7 @@ export function useUserManagement() {
 
   const roleOptions = [
     { label: translate('admin'), value: Role.ADMIN },
+    { label: translate('editor'), value: Role.EDITOR },
     { label: translate('user'), value: Role.USER }
   ];
 

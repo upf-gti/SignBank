@@ -893,6 +893,7 @@ interface TranslateKeys extends PhonologyTranslateKeys {
   lastName: string;
   role: string;
   admin: string;
+  editor: string;
   user: string;
   createdAt: string;
   actions: string;
