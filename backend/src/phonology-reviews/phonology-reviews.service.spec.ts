@@ -5,6 +5,7 @@ import { PhonologyReviewsService } from './phonology-reviews.service';
 describe('PhonologyReviewsService', () => {
   let prisma: any;
   let service: PhonologyReviewsService;
+  let eventEmitter: { emit: jest.Mock };
 
   beforeEach(() => {
     prisma = {
@@ -15,8 +16,11 @@ describe('PhonologyReviewsService', () => {
         deleteMany: jest.fn().mockResolvedValue({ count: 1 }),
       },
       glossData: { update: jest.fn().mockImplementation(async ({ data }) => ({ id: 'g1', ...data })) },
+      signVideo: { findMany: jest.fn().mockResolvedValue([{ glossDataId: 'g1', compoundPartInline: null }]) },
+      compoundPart: { findMany: jest.fn().mockResolvedValue([]) },
     };
-    service = new PhonologyReviewsService(prisma);
+    eventEmitter = { emit: jest.fn() };
+    service = new PhonologyReviewsService(prisma, eventEmitter as any);
   });
 
   describe('flagField', () => {
@@ -77,6 +81,40 @@ describe('PhonologyReviewsService', () => {
     await service.clearField('vd1', PhonologyReviewField.location, 'u1');
 
     expect(prisma.phonologyReview.deleteMany).toHaveBeenCalledWith({ where: { videoDataId: 'vd1', field: 'location' } });
+  });
+
+  describe('search index', () => {
+    it('reindexes every gloss that owns the reviewed record', async () => {
+      prisma.signVideo.findMany.mockResolvedValue([
+        { glossDataId: 'g1', compoundPartInline: null },
+        { glossDataId: null, compoundPartInline: { glossDataId: 'g2' } },
+      ]);
+      prisma.compoundPart.findMany.mockResolvedValue([{ glossDataId: 'g3' }, { glossDataId: 'g1' }]);
+
+      await service.flagField('vd1', PhonologyReviewField.location, { suggestion: null, notes: '' }, 'u1');
+
+      expect(eventEmitter.emit.mock.calls).toEqual([
+        ['gloss.search.sync', { glossDataId: 'g1' }],
+        ['gloss.search.sync', { glossDataId: 'g2' }],
+        ['gloss.search.sync', { glossDataId: 'g3' }],
+      ]);
+    });
+
+    it('reindexes after a field is unflagged, and not when nothing was flagged', async () => {
+      await service.clearField('vd1', PhonologyReviewField.location, 'u1');
+      expect(eventEmitter.emit).toHaveBeenCalledWith('gloss.search.sync', { glossDataId: 'g1' });
+
+      eventEmitter.emit.mockClear();
+      prisma.phonologyReview.deleteMany.mockResolvedValue({ count: 0 });
+      await service.clearField('vd1', PhonologyReviewField.location, 'u1');
+      expect(eventEmitter.emit).not.toHaveBeenCalled();
+    });
+
+    it('reindexes a gloss when its accepted flag changes', async () => {
+      await service.setGlossAccepted('g1', true, 'u1');
+
+      expect(eventEmitter.emit).toHaveBeenCalledWith('gloss.search.sync', { glossDataId: 'g1' });
+    });
   });
 
   describe('setGlossAccepted', () => {

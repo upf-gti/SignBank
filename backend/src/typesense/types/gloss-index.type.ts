@@ -32,7 +32,15 @@ export interface GlossIndex {
   vocalization: string;
   nonManualComponent: string;
   inicialization: string;
+  reviewAccepted: boolean;
+  reviewedFields: string[];
+  reviewState: GlossReviewState;
 }
+
+export type GlossReviewState = 'accepted' | 'flagged' | 'none';
+
+/** Index fields that only editors and admins may see, filter or facet on. */
+export const REVIEW_INDEX_FIELDS = ['reviewAccepted', 'reviewedFields', 'reviewState'] as const;
 
 /** @deprecated Use GlossIndex */
 export type VideoIndex = GlossIndex;

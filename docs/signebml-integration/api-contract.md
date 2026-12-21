@@ -160,6 +160,15 @@ Parameters: `query` (use `*` for all), `page`, `limit` (max 100), `filter_by`
 response is `{ hits, page, found, facet_counts }` from Typesense, with the gloss data in
 `hits[].document`.
 
+**Round 1.** There is one index, of published glosses, and no `index` parameter. Its
+documents already carry `reviewState` (`accepted` when the gloss is accepted, else
+`flagged` when any field of its own phonology is flagged, else `none`), `reviewedFields`
+(the flagged field names) and `reviewAccepted`. Only `EDITOR` and `ADMIN` see them and may
+filter or facet on them, for example `filter_by=reviewState:='flagged'` and
+`facet_by=reviewedFields`. A `USER` gets documents without them and a 403 when filtering
+or faceting on them. Saving or clearing a review, or accepting a gloss, reindexes the
+gloss.
+
 ### Reading a gloss
 
 | Method and path | Access | Status | Notes |

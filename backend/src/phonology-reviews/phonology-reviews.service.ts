@@ -1,6 +1,8 @@
 import { BadRequestException, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { PhonologyReviewField, Prisma } from '@prisma/client';
+import { EventEmitter2 } from '@nestjs/event-emitter';
 import { PrismaService } from '../prisma/prisma.service';
+import { GLOSS_SEARCH_SYNC_EVENT } from '../typesense/types/gloss-index.type';
 import { FIELD_TO_DIMENSION, normalizePhonologyCode } from '../phonology-values/phonology-fields';
 
 export interface PhonologyReviewInput {
@@ -46,7 +48,10 @@ export type PhonologyReviewResponse = ReturnType<typeof toReviewResponse>;
 export class PhonologyReviewsService {
   private readonly logger = new Logger(PhonologyReviewsService.name);
 
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly eventEmitter: EventEmitter2,
+  ) {}
 
   async flagField(videoDataId: string, field: PhonologyReviewField, input: PhonologyReviewInput, userId: string) {
     const videoData = await this.prisma.videoData.findUnique({ where: { id: videoDataId }, select: { id: true } });
@@ -63,6 +68,7 @@ export class PhonologyReviewsService {
       include: reviewInclude,
     });
     this.logger.log(`phonology review saved video_data_id=${videoDataId} field=${field} user_id=${userId}`);
+    await this.reindexOwners(videoDataId);
     return toReviewResponse(review);
   }
 
@@ -70,6 +76,7 @@ export class PhonologyReviewsService {
     const { count } = await this.prisma.phonologyReview.deleteMany({ where: { videoDataId, field } });
     if (count > 0) {
       this.logger.log(`phonology review cleared video_data_id=${videoDataId} field=${field} user_id=${userId}`);
+      await this.reindexOwners(videoDataId);
     }
   }
 
@@ -85,6 +92,7 @@ export class PhonologyReviewsService {
         select: glossReviewSelect,
       });
       this.logger.log(`gloss review accepted set gloss_id=${glossDataId} accepted=${accepted} user_id=${userId}`);
+      this.eventEmitter.emit(GLOSS_SEARCH_SYNC_EVENT, { glossDataId });
       return toGlossReviewResponse(gloss);
     } catch (error) {
       if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2025') {
@@ -160,6 +168,24 @@ export class PhonologyReviewsService {
       this.logger.log(`phonology reviews restored on re-import gloss_id=${glossDataId} restored=${data.length}`);
     }
     return dropped;
+  }
+
+  // The search index carries each gloss's review state, so the glosses that own the record are reindexed.
+  private async reindexOwners(videoDataId: string) {
+    const [signVideos, parts] = await Promise.all([
+      this.prisma.signVideo.findMany({
+        where: { videoDataId },
+        select: { glossDataId: true, compoundPartInline: { select: { glossDataId: true } } },
+      }),
+      this.prisma.compoundPart.findMany({ where: { inlinePhonologyId: videoDataId }, select: { glossDataId: true } }),
+    ]);
+    const owners = new Set([
+      ...signVideos.flatMap((video) => [video.glossDataId, video.compoundPartInline?.glossDataId]),
+      ...parts.map((part) => part.glossDataId),
+    ]);
+    for (const glossDataId of owners) {
+      if (glossDataId) this.eventEmitter.emit(GLOSS_SEARCH_SYNC_EVENT, { glossDataId });
+    }
   }
 
   private async reviewPositions(glossDataId: string): Promise<Map<string, string>> {

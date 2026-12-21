@@ -35,5 +35,9 @@ export const videosSchema: CollectionCreateSchema = {
     { name: 'nonManualComponent', type: 'string', facet: true },
     { name: 'inicialization', type: 'string', facet: true },
     { name: 'repeatedMovement', type: 'bool', facet: true },
+    // SigneBML review state: only editors and admins may see, filter or facet on it.
+    { name: 'reviewAccepted', type: 'bool', facet: true, optional: true },
+    { name: 'reviewedFields', type: 'string[]', facet: true, optional: true },
+    { name: 'reviewState', type: 'string', facet: true, optional: true },
   ],
 };
