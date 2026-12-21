@@ -9,7 +9,25 @@ datasource db {
 
 enum Role {
     ADMIN
+    EDITOR
     USER
+}
+
+// Names match the VideoData phonology fields they review.
+enum PhonologyReviewField {
+    handedness
+    dominantConfiguration
+    nonDominantConfiguration
+    dominantRelationBetweenArticulators
+    nonDominantRelationBetweenArticulators
+    configurationChanges
+    location
+    movementRelatedOrientation
+    orientationRelatedToLocation
+    orientationChange
+    contactType
+    movementType
+    movementDirection
 }
 
 enum RequestStatus {
@@ -121,6 +139,7 @@ model PhonologyValue {
     usedAsContactType                        VideoData[] @relation("VideoContactType")
     usedAsMovementType                       VideoData[] @relation("VideoMovementType")
     usedAsMovementDirection                  VideoData[] @relation("VideoMovementDirection")
+    suggestedInReviews                       PhonologyReview[]
 
     @@unique([dimension, code])
     @@index([dimension, active])
@@ -143,6 +162,8 @@ model User {
     glossRequests    GlossRequest[] @relation("Creator")
     acceptedRequests GlossRequest[] @relation("Acceptor")
     deniedRequests   GlossRequest[] @relation("Denier")
+    phonologyReviews PhonologyReview[]
+    acceptedReviews  GlossData[]    @relation("ReviewAcceptedBy")
 }
 
 model Session {
@@ -195,6 +216,11 @@ model GlossData {
     relationsAsTarget    RelatedGloss[]     @relation("RelationTarget")
     minimalPairsAsSource MinimalPair[]      @relation("MinimalPairSource")
     minimalPairsAsTarget MinimalPair[]      @relation("MinimalPairTarget")
+    // SigneBML review: the whole gloss was checked. Internal, never published.
+    reviewAccepted       Boolean            @default(false)
+    reviewAcceptedBy     User?              @relation("ReviewAcceptedBy", fields: [reviewAcceptedById], references: [id], onDelete: SetNull)
+    reviewAcceptedById   String?
+    reviewAcceptedAt     DateTime?
 }
 
 model CompoundPart {
@@ -316,6 +342,7 @@ model VideoData {
     repeatedMovement                         Boolean                    @default(false)
     signVideo                                SignVideo[]
     compoundPart                             CompoundPart?              @relation("CompoundPartInlinePhonology")
+    phonologyReviews                         PhonologyReview[]
     id                                       String                     @id @default(uuid())
 }
 
@@ -356,4 +383,22 @@ model GlossRequest {
     requestedGlossDataId String           @unique
     glossId              String?
     dictionaryEntry      DictionaryEntry?
+}
+
+// A field flagged in SigneBML, with an optional suggested value. The row exists only while
+// the field is flagged. Internal notes: never published, last save wins.
+model PhonologyReview {
+    id           String               @id @default(uuid())
+    videoData    VideoData            @relation(fields: [videoDataId], references: [id], onDelete: Cascade)
+    videoDataId  String
+    field        PhonologyReviewField
+    // Must belong to the field's dimension; checked by PhonologyReviewsService.
+    suggestion   PhonologyValue?      @relation(fields: [suggestionId], references: [id], onDelete: SetNull)
+    suggestionId String?
+    notes        String               @default("")
+    updatedBy    User?                @relation(fields: [updatedById], references: [id], onDelete: SetNull)
+    updatedById  String?
+    updatedAt    DateTime             @updatedAt
+
+    @@unique([videoDataId, field])
 }
