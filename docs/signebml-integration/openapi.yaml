@@ -129,6 +129,11 @@ paths:
         `index=draft` requires EDITOR or ADMIN. Draft documents add the filterable
         fields draftStatus, hasPendingChanges, archived, reviewState, reviewedFields and
         reviewAccepted.
+
+        Round 1 has one index of published glosses and no `index` parameter. Its documents
+        carry reviewState, reviewedFields and reviewAccepted, visible, filterable and
+        facetable only for EDITOR and ADMIN; a USER gets 403 when filtering or faceting on
+        them.
       parameters:
         - { name: query, in: query, required: true, schema: { type: string, maxLength: 200 }, description: '`*` matches everything' }
         - { name: index, in: query, schema: { type: string, enum: [published, draft], default: published } }
