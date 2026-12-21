@@ -1,5 +1,6 @@
 import { Test } from '@nestjs/testing';
 import { PhonologyDimension, PhonologyReviewField, Role } from '@prisma/client';
+import { EventEmitterModule } from '@nestjs/event-emitter';
 import { PrismaModule } from '../src/prisma/prisma.module';
 import { PrismaService } from '../src/prisma/prisma.service';
 import { PhonologyReviewsModule } from '../src/phonology-reviews/phonology-reviews.module';
@@ -15,7 +16,7 @@ describe('phonology reviews (database)', () => {
   let valueId: string;
 
   beforeAll(async () => {
-    const moduleRef = await Test.createTestingModule({ imports: [PrismaModule, PhonologyReviewsModule] }).compile();
+    const moduleRef = await Test.createTestingModule({ imports: [EventEmitterModule.forRoot(), PrismaModule, PhonologyReviewsModule] }).compile();
     prisma = moduleRef.get(PrismaService);
     service = moduleRef.get(PhonologyReviewsService);
   });
