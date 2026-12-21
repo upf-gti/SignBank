@@ -128,6 +128,15 @@ describe('UsersService removal', () => {
     await expect(service.deleteUser('u2', 'admin-1')).rejects.toBeInstanceOf(ForbiddenException);
     await expect(service.setActive('u2', false, 'admin-1')).rejects.toBeInstanceOf(ForbiddenException);
     await expect(service.updateUserRole('u2', Role.USER)).rejects.toBeInstanceOf(ForbiddenException);
+    await expect(service.updateUserRole('u2', Role.EDITOR)).rejects.toBeInstanceOf(ForbiddenException);
+  });
+
+  it('can make a user an editor', async () => {
+    const result = await service.updateUserRole('u2', Role.EDITOR);
+
+    expect(repo.update).toHaveBeenCalledWith('u2', { role: Role.EDITOR });
+    expect(sessions.revokeAll).toHaveBeenCalledWith('u2');
+    expect(result.role).toBe(Role.EDITOR);
   });
 
   it('does not let admins remove their own account', async () => {
