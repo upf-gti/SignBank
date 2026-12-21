@@ -26,8 +26,9 @@ becoming the editing application on top of the same backend.
 ## Architecture
 - NestJS + Prisma + PostgreSQL backend, Vue 3 + Quasar frontend, Typesense search,
   Dufs file storage, nginx in front. Same-origin cookies for refresh tokens and media.
-- eBML converter (Python, other team) runs as an internal service called only by the
-  backend.
+- eBML converter (Python, owned by UPF-GTI) runs as a stateless internal service called
+  only by the backend. It stays in Python and in their repository; SignBank does not
+  port it.
 - Typesense: a live-synced draft index, and a published index behind an alias that is
   swapped at each release.
 
@@ -46,3 +47,4 @@ See `log/`, newest last.
 - [API contract for SigneBML](log/2026-12-18-signebml-api-contract.md)
 - [SigneBML reviews keep suggested values; integration starts with read, reviews and eBML](log/2026-12-21-signebml-reviews-and-round-one.md)
 - [The eBML converter gets fitxa wording from a table generated from its own dataset](log/2026-12-21-ebml-converter-vocabulary.md)
+- [The eBML converter stays a separate Python service owned by UPF-GTI](log/2026-12-21-ebml-converter-stays-python.md)
