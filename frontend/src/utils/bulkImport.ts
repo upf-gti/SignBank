@@ -19,6 +19,7 @@ export interface BulkImportResult {
   stubsCreated: number;
   skipped: number;
   relationsCreated: number;
+  reviewsDropped: number;
   errors: ImportIssue[];
   duplicates: ImportDuplicate[];
 }
@@ -28,7 +29,7 @@ export const MAX_FILES_PER_REQUEST = 100;
 export const MAX_BYTES_PER_REQUEST = 10 * 1024 * 1024;
 
 export function emptyImportResult(): BulkImportResult {
-  return { created: 0, updated: 0, stubsCreated: 0, skipped: 0, relationsCreated: 0, errors: [], duplicates: [] };
+  return { created: 0, updated: 0, stubsCreated: 0, skipped: 0, relationsCreated: 0, reviewsDropped: 0, errors: [], duplicates: [] };
 }
 
 export function chunkFiles<T extends { size: number }>(
@@ -58,6 +59,7 @@ export function mergeImportResult(target: BulkImportResult, source: BulkImportRe
   target.stubsCreated += source.stubsCreated;
   target.skipped += source.skipped;
   target.relationsCreated += source.relationsCreated;
+  target.reviewsDropped += source.reviewsDropped;
   target.errors.push(...source.errors);
   target.duplicates.push(...source.duplicates);
 }

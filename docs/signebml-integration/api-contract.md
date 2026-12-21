@@ -191,6 +191,14 @@ Each `videoData` in the draft also carries `reviews` (one entry per flagged fiel
 `ebml` (the hand-corrected eBML, or `null`). The gloss carries `review`, whether it was
 accepted (see [Phonology reviews](#phonology-reviews)).
 
+Reviews sit on the gloss's own phonology records: its sign videos and its inline
+compound parts. A compound part linked to another gloss carries none; its reviews belong
+to that gloss.
+
+**Round 1.** `GET /glosses/{id}/draft` is built without drafts: it returns the current
+tables in the `GET /glosses/{id}` shape plus `review` and `reviews`, with no `draft`
+metadata, `ETag` or `ebml`. `GET /glosses/{id}` never includes review state.
+
 **Links.** Relations, minimal pairs and compound parts carry the target gloss `id` and
 its current name and video. In a published body they point to the target's published
 revision. A target that was never published has `id: null` and only the stored name.
@@ -266,9 +274,9 @@ Removed: the two `PATCH .../priority` endpoints (the reorder endpoints cover the
 
 | Method and path | Access | Status | Notes |
 |---|---|---|---|
-| `PUT /video-data/{videoDataId}/reviews/{field}` | `EDITOR`, `ADMIN` | New | `{ suggestion: "<catalog code>" \| null, notes }` flags the field. `field` is one of the 13 phonology fields. The suggestion must be an active value of that field's dimension. No `If-Match`, no draft version change. |
-| `DELETE /video-data/{videoDataId}/reviews/{field}` | `EDITOR`, `ADMIN` | New | Unflags the field |
-| `PUT /glosses/{id}/review-accepted` | `EDITOR`, `ADMIN` | New | `{ accepted }`. Marks the whole gloss as checked. Field reviews are kept either way. |
+| `PUT /video-data/{videoDataId}/reviews/{field}` | `EDITOR`, `ADMIN` | Existing | `{ suggestion: "<catalog code>" \| null, notes? }` flags the field and returns the saved review. `suggestion` is required (`null` for none); `notes` up to 5000 characters. `field` is one of the 13 phonology fields, otherwise 400. The suggestion must be an active value of that field's dimension, otherwise 400. 404 if the phonology record does not exist. No `If-Match`, no draft version change. |
+| `DELETE /video-data/{videoDataId}/reviews/{field}` | `EDITOR`, `ADMIN` | Existing | Unflags the field. 204, also when it was not flagged. |
+| `PUT /glosses/{id}/review-accepted` | `EDITOR`, `ADMIN` | Existing | `{ accepted }`. Marks the whole gloss as checked and returns `{ accepted, acceptedBy, acceptedAt }`. Field reviews are kept either way. 404 if the gloss does not exist. |
 
 A review is what SigneBML already does: a reviewer flags a field and may suggest the value
 it should have, with notes. The suggestions feed the `suggested` eBML variant, so the
@@ -278,6 +286,11 @@ suggestion only carries notes.
 Reviews are read through `GET /glosses/{id}/draft`: `reviews` on each `videoData` (only
 flagged fields) and `review: { accepted, acceptedBy, acceptedAt }` on the gloss. They
 are never published.
+
+The bulk import recreates a gloss's phonology records when it overwrites the gloss. It
+moves each review to the record at the same position: sign video in priority order, or
+compound part position. Reviews whose position no longer exists are dropped and counted
+in the import result as `reviewsDropped`.
 
 ### eBML
 

@@ -28,16 +28,16 @@ describe('mergeImportResult', () => {
   it('adds counts and concatenates issues', () => {
     const total = emptyImportResult();
     mergeImportResult(total, {
-      created: 1, updated: 2, stubsCreated: 3, skipped: 4, relationsCreated: 5,
+      created: 1, updated: 2, stubsCreated: 3, skipped: 4, relationsCreated: 5, reviewsDropped: 2,
       errors: [{ gloss: 'A', fileName: 'a.json', field: 'x', value: '', message: 'bad' }],
       duplicates: [],
     });
     mergeImportResult(total, {
-      created: 1, updated: 0, stubsCreated: 0, skipped: 1, relationsCreated: 0,
+      created: 1, updated: 0, stubsCreated: 0, skipped: 1, relationsCreated: 0, reviewsDropped: 1,
       errors: [],
       duplicates: [{ gloss: 'B', fileName: 'b.json', existingGlossId: 'id', reason: 'exists' }],
     });
-    expect(total).toMatchObject({ created: 2, updated: 2, stubsCreated: 3, skipped: 5, relationsCreated: 5 });
+    expect(total).toMatchObject({ created: 2, updated: 2, stubsCreated: 3, skipped: 5, relationsCreated: 5, reviewsDropped: 3 });
     expect(total.errors).toHaveLength(1);
     expect(total.duplicates).toHaveLength(1);
   });

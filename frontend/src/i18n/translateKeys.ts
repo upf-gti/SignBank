@@ -957,6 +957,7 @@ interface TranslateKeys extends PhonologyTranslateKeys {
   bulkImportUpdated: string;
   bulkImportStubs: string;
   bulkImportSkipped: string;
+  bulkImportReviewsDropped: string;
   bulkImportErrors: string;
   bulkImportDuplicates: string;
   bulkImportNoErrors: string;
