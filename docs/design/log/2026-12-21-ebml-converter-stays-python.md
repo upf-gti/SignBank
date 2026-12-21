@@ -14,6 +14,11 @@ pure Python with no third-party dependencies, which the UPF-GTI team develops ac
 ## Decision
 - The conversion stays in Python, in the UPF-GTI repository. It concerns the avatar,
   which is their domain; SignBank does not maintain or port it.
+- All dictionary data lives in the SignBank database and is reached only through the
+  SignBank backend. The converter keeps no data of its own: when the avatar needs data,
+  SignBank sends it in the request, as `POST /convert` does with the phonology. New data
+  needs are met by extending that connector or a SignBank endpoint, never by the converter
+  reading the database or keeping its own copy.
 - The Python service is reduced to stateless conversion (`POST /convert`, `GET /health`),
   internal to the Docker network and called only by the SignBank backend.
 - Its data and review endpoints, Drive access and JSON files go away once SigneBML
