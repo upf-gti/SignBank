@@ -88,7 +88,7 @@ Both applications lack these. SignBank builds the API and SigneBML the UI. See
 | **eBML generation** | `GET /api/glosses/:id/ebml`, proxied to the converter | Must |
 | **3D avatar playback** | Stays in SigneBML (`performs` module) | Must |
 | **Stored hand-corrected eBML** (today edits are lost) | New field, versioned with the gloss | Must |
-| **Per-parameter review** (status `none`/`label`/`ebml`/`both` + notes) | New `PhonologyReview` model and endpoints. The existing `glosa_reviews.json` is migrated. | Must |
+| **Per-parameter review** (flag + suggested value + notes, and "accepted" per gloss) | New `PhonologyReview` model, `GlossData.reviewAccepted` and endpoints. The existing `glosa_reviews.json` is migrated. | Must |
 | Filter glosses with pending reviews | New search field | Should |
 | **Semantic field / categories** | Agreed in the fitxa import meeting, not implemented yet | Should |
 | **Key signs of the definition** (`signes_claus`) | Agreed, not implemented yet | Should |

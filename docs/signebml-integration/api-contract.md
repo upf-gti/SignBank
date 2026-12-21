@@ -153,7 +153,7 @@ one request every 20 s.
 
 | Method and path | Access | Status | Notes |
 |---|---|---|---|
-| `GET /search` | Any role | Changed | New `index` parameter: `published` (default) or `draft` (`EDITOR`, `ADMIN`). Draft results add `draftStatus`, `hasPendingChanges`, `archived` and `pendingReviews`, which can be filtered and faceted. |
+| `GET /search` | Any role | Changed | New `index` parameter: `published` (default) or `draft` (`EDITOR`, `ADMIN`). Draft results add `draftStatus`, `hasPendingChanges`, `archived`, `reviewState` (`none`, `flagged` or `accepted`), `reviewedFields` and `reviewAccepted`, which can be filtered and faceted. |
 
 Parameters: `query` (use `*` for all), `page`, `limit` (max 100), `filter_by`
 (`field:='VALUE'` clauses joined by ` && `), `facet_by` (comma-separated fields). The
@@ -187,8 +187,9 @@ The draft adds:
 }
 ```
 
-Each `videoData` in the draft also carries `reviews` (one entry per reviewed field) and
-`ebml` (the hand-corrected eBML, or `null`).
+Each `videoData` in the draft also carries `reviews` (one entry per flagged field) and
+`ebml` (the hand-corrected eBML, or `null`). The gloss carries `review`, whether it was
+accepted (see [Phonology reviews](#phonology-reviews)).
 
 **Links.** Relations, minimal pairs and compound parts carry the target gloss `id` and
 its current name and video. In a published body they point to the target's published
@@ -265,9 +266,18 @@ Removed: the two `PATCH .../priority` endpoints (the reorder endpoints cover the
 
 | Method and path | Access | Status | Notes |
 |---|---|---|---|
-| `PUT /video-data/{videoDataId}/reviews/{field}` | `EDITOR`, `ADMIN` | New | `{ status: "NONE" \| "LABEL" \| "EBML" \| "BOTH", notes }`. `field` is one of the 13 phonology fields. No `If-Match`, no draft version change. |
+| `PUT /video-data/{videoDataId}/reviews/{field}` | `EDITOR`, `ADMIN` | New | `{ suggestion: "<catalog code>" \| null, notes }` flags the field. `field` is one of the 13 phonology fields. The suggestion must be an active value of that field's dimension. No `If-Match`, no draft version change. |
+| `DELETE /video-data/{videoDataId}/reviews/{field}` | `EDITOR`, `ADMIN` | New | Unflags the field |
+| `PUT /glosses/{id}/review-accepted` | `EDITOR`, `ADMIN` | New | `{ accepted }`. Marks the whole gloss as checked. Field reviews are kept either way. |
 
-Reviews are read through `GET /glosses/{id}/draft`. They are never published.
+A review is what SigneBML already does: a reviewer flags a field and may suggest the value
+it should have, with notes. The suggestions feed the `suggested` eBML variant, so the
+avatar can play the gloss as it would be with them applied. A flagged field without a
+suggestion only carries notes.
+
+Reviews are read through `GET /glosses/{id}/draft`: `reviews` on each `videoData` (only
+flagged fields) and `review: { accepted, acceptedBy, acceptedAt }` on the gloss. They
+are never published.
 
 ### eBML
 
