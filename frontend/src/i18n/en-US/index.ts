@@ -414,6 +414,7 @@ const translations: TranslateKeys = {
   bulkImportUpdated: 'Updated',
   bulkImportStubs: 'Empty stubs',
   bulkImportSkipped: 'Skipped',
+  bulkImportReviewsDropped: 'Reviews dropped',
   bulkImportErrors: 'Errors',
   bulkImportDuplicates: 'Duplicates',
   bulkImportNoErrors: 'No errors detected.',

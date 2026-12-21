@@ -207,6 +207,9 @@ paths:
       x-status: new
       x-roles: [EDITOR, ADMIN]
       summary: Current draft with metadata, reviews and stored eBML
+      description: >-
+        Round 1 returns the current tables in the GET /glosses/{id} shape plus review and
+        reviews only, with no ETag, draft metadata or ebml.
       responses:
         '200':
           description: Draft
@@ -969,7 +972,7 @@ paths:
       - { name: field, in: path, required: true, schema: { $ref: '#/components/schemas/PhonologyField' } }
     put:
       tags: [Reviews]
-      x-status: new
+      x-status: existing
       x-roles: [EDITOR, ADMIN]
       summary: Flag one phonology field, with an optional suggested value. No If-Match, last save wins.
       requestBody:
@@ -995,18 +998,19 @@ paths:
         '404': { $ref: '#/components/responses/Error' }
     delete:
       tags: [Reviews]
-      x-status: new
+      x-status: existing
       x-roles: [EDITOR, ADMIN]
       summary: Unflag one phonology field
       responses:
         '204': { description: 'Unflagged, or was not flagged' }
+        '400': { $ref: '#/components/responses/Error' }
 
   /glosses/{id}/review-accepted:
     parameters:
       - { $ref: '#/components/parameters/glossId' }
     put:
       tags: [Reviews]
-      x-status: new
+      x-status: existing
       x-roles: [EDITOR, ADMIN]
       summary: Mark the whole gloss as accepted, or not. Field reviews are kept either way.
       requestBody:

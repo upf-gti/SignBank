@@ -1,12 +1,20 @@
 import { Injectable, OnModuleInit, OnModuleDestroy } from '@nestjs/common';
-import { PrismaClient } from '@prisma/client';
+import { Prisma, PrismaClient } from '@prisma/client';
+
+// Review state is internal to SigneBML, so no query returns it unless it selects it explicitly.
+// The client keeps its default type so transaction and payload types stay shared; the omitted
+// columns still show up in those types.
+const clientOptions: Prisma.PrismaClientOptions = {
+  log: ['warn', 'error'],
+  omit: {
+    glossData: { reviewAccepted: true, reviewAcceptedById: true, reviewAcceptedAt: true },
+  },
+};
 
 @Injectable()
 export class PrismaService extends PrismaClient implements OnModuleInit, OnModuleDestroy {
   constructor() {
-    super({
-      log: ['warn', 'error'],
-    });
+    super(clientOptions);
   }
 
   async onModuleInit() {
@@ -26,4 +34,4 @@ export class PrismaService extends PrismaClient implements OnModuleInit, OnModul
       models.map((modelKey) => this[modelKey as string].deleteMany()),
     );
   }
-} 
+}

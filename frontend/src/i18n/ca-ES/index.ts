@@ -497,6 +497,7 @@ const translations: TranslateKeys = {
   bulkImportUpdated: 'Actualitzades',
   bulkImportStubs: 'Buides creades',
   bulkImportSkipped: 'Omeses',
+  bulkImportReviewsDropped: 'Revisions descartades',
   bulkImportErrors: 'Errors',
   bulkImportDuplicates: 'Duplicats',
   bulkImportNoErrors: 'No s\'han detectat errors.',

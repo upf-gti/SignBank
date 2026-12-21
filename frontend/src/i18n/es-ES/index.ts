@@ -429,6 +429,7 @@ const translations: TranslateKeys = {
   bulkImportUpdated: 'Actualizadas',
   bulkImportStubs: 'Vacías creadas',
   bulkImportSkipped: 'Omitidas',
+  bulkImportReviewsDropped: 'Revisiones descartadas',
   bulkImportErrors: 'Errores',
   bulkImportDuplicates: 'Duplicados',
   bulkImportNoErrors: 'No se han detectado errores.',
