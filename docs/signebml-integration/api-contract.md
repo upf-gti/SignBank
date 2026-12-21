@@ -296,7 +296,7 @@ in the import result as `reviewsDropped`.
 
 | Method and path | Access | Status | Notes |
 |---|---|---|---|
-| `GET /glosses/{id}/ebml` | `EDITOR`, `ADMIN` | New | `?source=draft` (default) or `published` |
+| `GET /glosses/{id}/ebml` | `EDITOR`, `ADMIN` | Existing | `?variant=original` (default) or `suggested`. Round 2 adds `?source=draft` (default) or `published`. |
 
 Response:
 
@@ -306,9 +306,8 @@ Response:
     {
       "videoDataId": "…",
       "label": "CASA",
-      "generated": [ { "type": "faceLexeme", "…": "…" } ],
-      "stored": null,
-      "warnings": ["location: no Global SignBank name for code CHEEK_LEFT"]
+      "generated": { "type": "sign", "gloss": "CASA", "behaviours": [ { "type": "gesture", "…": "…" } ] },
+      "warnings": ["location: no converter wording for code CHEEK_LEFT"]
     }
   ]
 }
@@ -316,12 +315,17 @@ Response:
 
 - A simple gloss has one segment per sign video. A compound gloss has one segment per
   compound part, in order. A part linked to another gloss uses that gloss's first sign
-  video.
-- `generated` comes from the converter. `stored` is the hand-corrected version, if any.
-  The avatar plays `stored ?? generated`.
-- `warnings` list catalog codes the converter could not map. They are never guessed.
-- 502 when the converter fails, with its message. The editor shows the error and does
-  not invent eBML.
+  video. A part with no phonology has `videoDataId: null`, `generated: null` and a
+  warning.
+- `suggested` replaces each reviewed field that has a suggested value before converting,
+  so the avatar plays the gloss as the reviewers propose it.
+- `generated` is the converter's output for the segment, as the avatar plays it.
+- `warnings` list catalog codes the converter has no wording for. They are sent empty,
+  never guessed.
+- 502 when the converter fails, is unreachable or is not configured, with its message.
+  The editor shows the error and does not invent eBML.
+- Round 2 adds `stored`, the hand-corrected version. The avatar will play
+  `stored ?? generated`.
 
 The hand-corrected eBML is stored per `VideoData` (the phonology record), because that
 is the unit the converter works on and compound parts have their own.
@@ -403,7 +407,7 @@ User management can stay in the SignBank admin pages until SigneBML needs it.
 SignBank calls the converter. Browsers never do. The converter only listens on the
 internal Docker network.
 
-`POST http://ebml-converter:8000/convert`
+`POST {EBML_CONVERTER_URL}/convert`, for example `http://gsb2ebml-api:8000/convert`
 
 ```json
 {
@@ -411,14 +415,15 @@ internal Docker network.
   "segments": [
     {
       "videoDataId": "…",
+      "gloss": "POLÍTICA",
       "hands_number": "2a",
       "config_id": "0e (Baby_beak) / A (E)",
-      "config_change": "No",
+      "config_change": "",
       "articulators_relation": "Damunt / Sota",
       "location": "Mà no-dominant: darrere",
-      "relative_orientation_movement": "No",
+      "relative_orientation_movement": "",
       "palm_orientation": "AO: palm-down",
-      "orientation_change": "No",
+      "orientation_change": "",
       "contact_type": "Doble",
       "movement": "Arc",
       "movement_direction": "Contralateral > Ipsilateral",
@@ -433,13 +438,21 @@ internal Docker network.
 - Field names are the ones the converter already uses
   ([feature-comparison.md §3](feature-comparison.md#3-field-mapping)), so its algorithm
   does not change.
-- SignBank translates each catalog code into the value the converter tables expect,
-  using the code's Global SignBank alias. Two-hand values are joined with ` / `, as in
-  the fitxas. The `EMPTY` code is sent as `No`, as in the fitxas. A code with no alias
-  is sent as an empty string and reported in `warnings`.
-- `movement_repetition` is a boolean. The converter reads `Sí`/`No` today and must
-  accept it.
-- Response: `{ "segments": [ { "videoDataId": "…", "bml": [ … ], "warnings": [] } ] }`.
+- `gloss` is the name the converter writes into the eBML: the gloss, or the compound
+  part.
+- SignBank translates each catalog code into the fitxa text the converter matches,
+  accents and case included, with `backend/src/ebml/converter-vocabulary.json`. The
+  table is generated from the converter's own dataset by
+  `backend/scripts/generate-converter-vocabulary.js`: each code gets the most common
+  spelling of the fitxa values that resolve to it. Neither catalog labels nor aliases
+  work, because aliases are normalized (`brac`) and labels are worded differently
+  (`Espai neutral` against `Espai neutre`).
+- Two-hand values are joined with ` / `, as in the fitxas. `EMPTY` is sent as an empty
+  string, which is how most fitxas leave a field; the converter treats `No` differently
+  in some fields. A code with no wording is sent empty and reported in `warnings`.
+- `movement_repetition` is a boolean.
+- Response: `{ "segments": [ { "videoDataId": "…", "bml": { … }, "warnings": [] } ] }`,
+  one segment per request segment, in the same order.
 - `422` when a segment cannot be converted, with `detail` explaining why. SignBank
   passes it on as 502.
 - `GET /health` returns 200 when the converter is ready.

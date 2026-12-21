@@ -12,6 +12,10 @@
       {
         "include": "phonology-values/**/*.json",
         "watchAssets": true
+      },
+      {
+        "include": "ebml/**/*.json",
+        "watchAssets": true
       }
     ]
   }
