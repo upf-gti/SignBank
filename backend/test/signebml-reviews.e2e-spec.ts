@@ -5,10 +5,11 @@ import { GlossStatus, PhonologyDimension, PhonologyReviewField, Role } from '@pr
 import * as request from 'supertest';
 import { AppModule } from '../src/app.module';
 import { PrismaService } from '../src/prisma/prisma.service';
+import { BulkImportService } from '../src/bulk-import/bulk-import.service';
 import { PhonologyReviewsService } from '../src/phonology-reviews/phonology-reviews.service';
 import { videoDataFromCodes } from '../src/phonology-values/phonology-video-data';
 
-// SigneBML review endpoints, against the real database and the whole app.
+// SigneBML review endpoints and bulk re-import, against the real database and the whole app.
 describe('SigneBML reviews (e2e)', () => {
   let app: INestApplication;
   let prisma: PrismaService;
@@ -175,6 +176,61 @@ describe('SigneBML reviews (e2e)', () => {
       expect(published.body).not.toHaveProperty('reviewAccepted');
       expect(published.body).not.toHaveProperty('reviewAcceptedById');
       expect(published.body).not.toHaveProperty('review');
+    });
+  });
+
+  describe('bulk re-import', () => {
+    const fitxa = (name: string, componentCount: number) => ({
+      name,
+      tr_ca: 'PROVA',
+      definitions: ['Nom – Fitxa de prova.'],
+      lexical_category: 'Nom',
+      phonology: { nombre_mans: '1', localitzacio: 'Boca' },
+      compound: {
+        is_compound: true,
+        components: Array.from({ length: componentCount }, (_, index) => ({
+          ordinal: index + 1,
+          name: `PART-${index + 1}`,
+          phonology: { nombre_mans: '1' },
+        })),
+      },
+    });
+    const importFitxa = (body: object) =>
+      app.get(BulkImportService).importFiles([{ originalname: 'e2e.json', buffer: Buffer.from(JSON.stringify(body)) }], true);
+
+    it('puts reviews back on the sign video and compound parts at the same positions', async () => {
+      const name = `E2E-REIMPORT-${suffix}`;
+      const first = await importFitxa(fitxa(name, 2));
+      expect(first.errors.filter((issue) => issue.field !== 'search')).toEqual([]);
+
+      const gloss = await prisma.glossData.findFirstOrThrow({
+        where: { gloss: name },
+        select: { id: true, glossVideos: { select: { videoDataId: true } }, compoundParts: { orderBy: { position: 'asc' } } },
+      });
+      glossIds.push(gloss.id);
+      await reviews.flagField(gloss.glossVideos[0].videoDataId, PhonologyReviewField.location, { suggestion: locationCode, notes: 'sign' }, editor.id);
+      await reviews.flagField(gloss.compoundParts[0].inlinePhonologyId!, PhonologyReviewField.handedness, { suggestion: null, notes: 'part 1' }, editor.id);
+      await reviews.flagField(gloss.compoundParts[1].inlinePhonologyId!, PhonologyReviewField.handedness, { suggestion: null, notes: 'part 2' }, editor.id);
+
+      const second = await importFitxa(fitxa(name, 1));
+
+      expect(second).toMatchObject({ updated: 1, reviewsDropped: 1 });
+      const after = await prisma.glossData.findUniqueOrThrow({
+        where: { id: gloss.id },
+        select: {
+          glossVideos: { select: { videoData: { select: { id: true, phonologyReviews: true } } } },
+          compoundParts: { select: { inlinePhonology: { select: { id: true, phonologyReviews: true } } } },
+        },
+      });
+      const signVideoData = after.glossVideos[0].videoData;
+      expect(signVideoData.id).not.toBe(gloss.glossVideos[0].videoDataId);
+      expect(signVideoData.phonologyReviews).toEqual([
+        expect.objectContaining({ field: 'location', notes: 'sign', updatedById: editor.id }),
+      ]);
+      expect(after.compoundParts).toHaveLength(1);
+      expect(after.compoundParts[0].inlinePhonology!.phonologyReviews).toEqual([
+        expect.objectContaining({ field: 'handedness', notes: 'part 1' }),
+      ]);
     });
   });
 });

@@ -16,6 +16,19 @@ const reviewInclude = {
 
 type ReviewRow = Prisma.PhonologyReviewGetPayload<{ include: typeof reviewInclude }>;
 
+const reviewCopySelect = {
+  field: true,
+  suggestionId: true,
+  notes: true,
+  updatedById: true,
+  updatedAt: true,
+} satisfies Prisma.PhonologyReviewSelect;
+
+type ReviewCopy = Prisma.PhonologyReviewGetPayload<{ select: typeof reviewCopySelect }>;
+
+/** A gloss's reviews keyed by where their phonology record sits, so they survive a rebuild. */
+export type GlossReviewSnapshot = Map<string, ReviewCopy[]>;
+
 export function toReviewResponse(review: ReviewRow) {
   return {
     field: review.field,
@@ -97,6 +110,78 @@ export class PhonologyReviewsService {
       byVideoData.set(review.videoDataId, list);
     }
     return byVideoData;
+  }
+
+  /**
+   * Copies a gloss's reviews before its phonology records are deleted and recreated, keyed by
+   * sign video position (priority order) and compound part position.
+   */
+  async snapshotGlossReviews(glossDataId: string): Promise<GlossReviewSnapshot> {
+    const keyByVideoData = new Map<string, string>();
+    for (const [key, videoDataId] of await this.reviewPositions(glossDataId)) {
+      keyByVideoData.set(videoDataId, key);
+    }
+    const snapshot: GlossReviewSnapshot = new Map();
+    if (!keyByVideoData.size) return snapshot;
+
+    const reviews = await this.prisma.phonologyReview.findMany({
+      where: { videoDataId: { in: [...keyByVideoData.keys()] } },
+      select: { ...reviewCopySelect, videoDataId: true },
+    });
+    for (const { videoDataId, ...review } of reviews) {
+      const key = keyByVideoData.get(videoDataId)!;
+      snapshot.set(key, [...(snapshot.get(key) ?? []), review]);
+    }
+    return snapshot;
+  }
+
+  /** Puts snapshot reviews back on the records now at the same positions. Returns how many were dropped. */
+  async restoreGlossReviews(glossDataId: string, snapshot: GlossReviewSnapshot): Promise<number> {
+    if (!snapshot.size) return 0;
+
+    const positions = await this.reviewPositions(glossDataId);
+    const data: Prisma.PhonologyReviewCreateManyInput[] = [];
+    let dropped = 0;
+    for (const [key, reviews] of snapshot) {
+      const videoDataId = positions.get(key);
+      if (!videoDataId) {
+        dropped += reviews.length;
+        continue;
+      }
+      data.push(...reviews.map((review) => ({ ...review, videoDataId })));
+    }
+    if (data.length) {
+      await this.prisma.phonologyReview.createMany({ data, skipDuplicates: true });
+    }
+
+    if (dropped > 0) {
+      this.logger.warn(`phonology reviews dropped on re-import gloss_id=${glossDataId} restored=${data.length} dropped=${dropped}`);
+    } else {
+      this.logger.log(`phonology reviews restored on re-import gloss_id=${glossDataId} restored=${data.length}`);
+    }
+    return dropped;
+  }
+
+  private async reviewPositions(glossDataId: string): Promise<Map<string, string>> {
+    const [signVideos, parts] = await Promise.all([
+      this.prisma.signVideo.findMany({
+        where: { glossDataId },
+        orderBy: [{ priority: 'asc' }, { id: 'asc' }],
+        select: { videoDataId: true },
+      }),
+      this.prisma.compoundPart.findMany({
+        where: { glossDataId },
+        select: { position: true, inlinePhonologyId: true, inlineSignVideo: { select: { videoDataId: true } } },
+      }),
+    ]);
+
+    const positions = new Map<string, string>();
+    signVideos.forEach((video, index) => positions.set(`video:${index}`, video.videoDataId));
+    for (const part of parts) {
+      if (part.inlinePhonologyId) positions.set(`part:${part.position}:phonology`, part.inlinePhonologyId);
+      if (part.inlineSignVideo) positions.set(`part:${part.position}:video`, part.inlineSignVideo.videoDataId);
+    }
+    return positions;
   }
 
   private async resolveSuggestion(field: PhonologyReviewField, code: string): Promise<string> {

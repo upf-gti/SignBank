@@ -98,6 +98,8 @@ export interface BulkImportResult {
   stubsCreated: number;
   skipped: number;
   relationsCreated: number;
+  /** Reviews whose sign video or compound part no longer exists after a re-import. */
+  reviewsDropped: number;
   errors: ImportIssue[];
   duplicates: ImportDuplicate[];
 }

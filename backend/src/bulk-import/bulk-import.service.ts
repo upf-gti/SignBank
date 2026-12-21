@@ -17,6 +17,7 @@ import type {
   MappedPhonology,
 } from './fitxa.types';
 import { videoDataFromCodes } from '../phonology-values/phonology-video-data';
+import { GlossReviewSnapshot, PhonologyReviewsService } from '../phonology-reviews/phonology-reviews.service';
 
 type UploadedJsonFile = {
   originalname: string;
@@ -36,6 +37,7 @@ export class BulkImportService {
   constructor(
     private prisma: PrismaService,
     private typesense: TypesenseService,
+    private phonologyReviews: PhonologyReviewsService,
   ) {}
 
   async importFiles(
@@ -49,6 +51,7 @@ export class BulkImportService {
       stubsCreated: 0,
       skipped: 0,
       relationsCreated: 0,
+      reviewsDropped: 0,
       errors: [],
       duplicates: [],
     };
@@ -202,19 +205,27 @@ export class BulkImportService {
     }
 
     let glossId: string;
+    let reviews: GlossReviewSnapshot | null = null;
     if (!existing) {
       glossId = await this.createGloss(fitxa);
       index.set(key, { id: glossId, gloss: fitxa.gloss, isStub: false });
       result.created += 1;
     } else {
+      reviews = await this.phonologyReviews.snapshotGlossReviews(existing.id);
       await this.replaceGlossContent(existing.id, fitxa);
       existing.isStub = false;
       result.updated += 1;
       glossId = existing.id;
     }
 
-    await this.ensureLinks(glossId, fitxa, index, result);
-    await this.syncCompoundParts(glossId, fitxa, index, result);
+    try {
+      await this.ensureLinks(glossId, fitxa, index, result);
+      await this.syncCompoundParts(glossId, fitxa, index, result);
+    } finally {
+      if (reviews) {
+        result.reviewsDropped += await this.phonologyReviews.restoreGlossReviews(glossId, reviews);
+      }
+    }
   }
 
   private async ensureGloss(
