@@ -9,6 +9,25 @@ export interface PhonologyReviewInput {
   notes: string;
 }
 
+const reviewInclude = {
+  suggestion: { select: { code: true, labelCa: true, labelEn: true, labelEs: true } },
+  updatedBy: { select: { id: true, username: true } },
+} satisfies Prisma.PhonologyReviewInclude;
+
+type ReviewRow = Prisma.PhonologyReviewGetPayload<{ include: typeof reviewInclude }>;
+
+export function toReviewResponse(review: ReviewRow) {
+  return {
+    field: review.field,
+    suggestion: review.suggestion,
+    notes: review.notes,
+    updatedBy: review.updatedBy,
+    updatedAt: review.updatedAt,
+  };
+}
+
+export type PhonologyReviewResponse = ReturnType<typeof toReviewResponse>;
+
 /** SigneBML phonology reviews: internal notes, never published, last save wins. */
 @Injectable()
 export class PhonologyReviewsService {
@@ -28,10 +47,10 @@ export class PhonologyReviewsService {
       where: { videoDataId_field: { videoDataId, field } },
       create: { videoDataId, field, ...data },
       update: data,
-      include: { suggestion: true },
+      include: reviewInclude,
     });
     this.logger.log(`phonology review saved video_data_id=${videoDataId} field=${field} user_id=${userId}`);
-    return review;
+    return toReviewResponse(review);
   }
 
   async clearField(videoDataId: string, field: PhonologyReviewField, userId: string) {
@@ -50,16 +69,34 @@ export class PhonologyReviewsService {
           reviewAcceptedById: accepted ? userId : null,
           reviewAcceptedAt: accepted ? new Date() : null,
         },
-        select: { id: true, reviewAccepted: true, reviewAcceptedById: true, reviewAcceptedAt: true },
+        select: glossReviewSelect,
       });
       this.logger.log(`gloss review accepted set gloss_id=${glossDataId} accepted=${accepted} user_id=${userId}`);
-      return gloss;
+      return toGlossReviewResponse(gloss);
     } catch (error) {
       if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2025') {
         throw new NotFoundException('Gloss not found');
       }
       throw error;
     }
+  }
+
+  /** Reviews of the given phonology records, grouped by record, in field order. */
+  async findByVideoData(videoDataIds: string[]): Promise<Map<string, PhonologyReviewResponse[]>> {
+    const byVideoData = new Map<string, PhonologyReviewResponse[]>();
+    if (!videoDataIds.length) return byVideoData;
+
+    const reviews = await this.prisma.phonologyReview.findMany({
+      where: { videoDataId: { in: videoDataIds } },
+      include: reviewInclude,
+      orderBy: { field: 'asc' },
+    });
+    for (const review of reviews) {
+      const list = byVideoData.get(review.videoDataId) ?? [];
+      list.push(toReviewResponse(review));
+      byVideoData.set(review.videoDataId, list);
+    }
+    return byVideoData;
   }
 
   private async resolveSuggestion(field: PhonologyReviewField, code: string): Promise<string> {
@@ -73,4 +110,18 @@ export class PhonologyReviewsService {
     }
     return value.id;
   }
+}
+
+export const glossReviewSelect = {
+  reviewAccepted: true,
+  reviewAcceptedAt: true,
+  reviewAcceptedBy: { select: { id: true, username: true } },
+} satisfies Prisma.GlossDataSelect;
+
+export function toGlossReviewResponse(gloss: Prisma.GlossDataGetPayload<{ select: typeof glossReviewSelect }>) {
+  return {
+    accepted: gloss.reviewAccepted,
+    acceptedBy: gloss.reviewAcceptedBy,
+    acceptedAt: gloss.reviewAcceptedAt,
+  };
 }
