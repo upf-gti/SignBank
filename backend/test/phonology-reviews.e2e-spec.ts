@@ -82,7 +82,10 @@ describe('phonology reviews (database)', () => {
       where: { videoDataId_field: { videoDataId, field: PhonologyReviewField.location } },
     });
     expect(review).toMatchObject({ notes: 'kept', suggestionId: null, updatedById: null });
-    const gloss = await prisma.glossData.findUniqueOrThrow({ where: { id: glossId } });
+    const gloss = await prisma.glossData.findUniqueOrThrow({
+      where: { id: glossId },
+      select: { reviewAccepted: true, reviewAcceptedById: true },
+    });
     expect(gloss).toMatchObject({ reviewAccepted: true, reviewAcceptedById: null });
   });
 });
