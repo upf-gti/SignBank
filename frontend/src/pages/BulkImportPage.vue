@@ -80,6 +80,9 @@
         <q-banner class="bg-grey-4 col">
           {{ translate('relatedGlosses') }}: {{ result.relationsCreated }}
         </q-banner>
+        <q-banner v-if="result.reviewsDropped" class="bg-warning col">
+          {{ translate('bulkImportReviewsDropped') }}: {{ result.reviewsDropped }}
+        </q-banner>
       </div>
 
       <q-card flat bordered>
@@ -260,6 +263,7 @@ const overwriteDuplicate = async (duplicate: ImportDuplicate) => {
     result.value.updated += single.updated;
     result.value.stubsCreated += single.stubsCreated;
     result.value.relationsCreated += single.relationsCreated;
+    result.value.reviewsDropped += single.reviewsDropped;
     result.value.errors.push(...single.errors);
     $q.notify({
       type: failedBatches ? 'negative' : single.errors.length ? 'warning' : 'positive',
