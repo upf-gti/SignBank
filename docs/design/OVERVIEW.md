@@ -45,3 +45,4 @@ See `log/`, newest last.
 - [SigneBML becomes the editor; changes reach viewers through releases](log/2026-12-18-signebml-editor-and-dictionary-releases.md)
 - [API contract for SigneBML](log/2026-12-18-signebml-api-contract.md)
 - [SigneBML reviews keep suggested values; integration starts with read, reviews and eBML](log/2026-12-21-signebml-reviews-and-round-one.md)
+- [The eBML converter gets fitxa wording from a table generated from its own dataset](log/2026-12-21-ebml-converter-vocabulary.md)
